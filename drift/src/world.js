@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STEP, HALF_W, rng } from './track.js';
 import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
+import { shopTex, buildShop } from './shop.js';
 import { GATE } from './physics.js';
 
 const SEG = 30; // Knoten je Abschnitt
@@ -50,7 +51,7 @@ export class World {
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas()) };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (track.city) this.m.city ??= cityMat(cityTex()); this.update(0, 99, BACK); }
+  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; this.paint(); this.update(s, 99, BACK); }
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
   update(s, budget = 1, back = 25) { // back: so weit bleibt die Strasse hinter dem Auto stehen
     const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L);
@@ -58,16 +59,20 @@ export class World {
     for (const [k, g] of this.chunks) if (k < a || k > b) { this.drop(g); this.chunks.delete(k); }
     for (let k = a; k <= b && budget > 0; k++) if (!this.chunks.has(k)) { const g = this.build(k); this.chunks.set(k, g); this.scene.add(g); budget--; }
   }
+  // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
+  goHome() { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP); this.paint(); }
+  paint() { if (this.track.city) this.m.city ??= cityMat(cityTex()); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
     if (T.city <= i0 * STEP) {
-      const city = new Buf(), G = new THREE.Group(); buildCity(T, i0, SEG, { pt, road, solid, city });
+      const city = new Buf(), G = new THREE.Group(); const shop = i0 * STEP === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
+      if (shop) { const own = new Buf(); buildShop(T, { solid, city: own, spr }); G.add(own.mesh(this.m.shop), spr.mesh(this.m.sprite)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); return G;
     }
     // Vor der Stadt laufen Hang und Tal flach aus
-    const flat = (s) => (T.city ? Math.min(1, Math.max(.04, (T.city - s) / 90)) : 1), hill = (n, d, h) => pt(n, d, h > 0 ? 2.6 + (h - 2.6) * flat(n.i * STEP) : h * flat(n.i * STEP));
+    const edge = T.city, flat = (s) => (edge ? Math.min(1, Math.max(.04, (edge - s) / 90)) : 1), hill = (n, d, h) => pt(n, d, h > 0 ? 2.6 + (h - 2.6) * flat(n.i * STEP) : h * flat(n.i * STEP));
     const blue = [.36, .42, .56], hi = [.55, .62, .76], ink = [.02, .025, .05];
     for (let i = i0; i < i0 + SEG; i++) {
       const p = T.node(i), q = T.node(i + 1), s = i * STEP, e = s + STEP;
@@ -108,7 +113,7 @@ export class World {
     this.gate(G, i0, pt); return G;
   }
   gate(G, i0, pt) { // Zeittor, im Rennen Ortstafel und Ziel
-    const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.finish ? [[T.city - 2, 1], [T.finish, 2]] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
+    const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.city ? [[T.city - 2, 1], ...(T.finish ? [[T.finish, 2]] : [])] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
     for (const [s, k] of l) if (on(s)) {
       const n = T.nodes[s / STEP], a = pt(n, -W - .4, 4.6), b = pt(n, W + .2, 4.6), B = new Buf(), P = new Buf();
       B.quad(a, b, [b[0], b[1] + 1.5, b[2]], [a[0], a[1] + 1.5, a[2]]); G.add(B.mesh(this.gateMat[k]));

@@ -40,37 +40,37 @@ export function cityTex() {
 
 export const WALK = HALF_W + 3.6; // hier beginnen die Häuser
 // Ein Abschnitt Stadt. h: Werkzeuge aus der Welt {pt, Buf}
-export function buildCity(T, i0, n, { pt, road, solid, city }) {
-  const r = rng(i0 * 613 + 5), W = HALF_W, N = T.nodes, UV = 1 / 2048, e = 3;
+export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
+  const r = rng(i0 * 613 + 5), W = HALF_W, UV = 1 / 2048, e = 3;
   const cell = (a, b, w, h) => [(a + e) * UV, 1 - (b + h - e) * UV, (a + w - e) * UV, 1 - (b + e) * UV];
   const quad = (a, b, y0, y1, [u0, v0, u1, v1], col) => city.quad([a[0], a[1] + y0, a[2]], [b[0], b[1] + y0, b[2]], [b[0], b[1] + y1, b[2]], [a[0], a[1] + y1, a[2]], [u0, v0, u1, v0, u1, v1, u0, v1], col);
   const zebra = (s) => Math.abs(s - T.city - 30) < 3 || Math.abs(s - T.finish - 120) < 3, goal = (s) => Math.abs(s - T.finish) < 2.1;
   for (let i = i0; i < i0 + n; i++) {
-    const p = N[i], q = N[i + 1], s = i * STEP, z = s + STEP, m = s + 1, strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
+    const p = T.node(i), q = T.node(i + 1), s = i * STEP, z = s + STEP, m = s + 1, strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
     strip(road, -W, 0, W, 0, [-W, s, W, s, W, z, -W, z], [1, goal(m) ? 2 : zebra(m) ? 3 : 1, 2]);
-    for (const g of [-1, 1]) { const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
+    for (const g of shop ? [-1] : [-1, 1]) { const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
       strip(solid, a, 0, a + g * .02, .16, undefined, [.5, .52, .58]); strip(solid, a + g * .02, .16, w, .18, undefined, pave); strip(solid, w, .1, w + g * 26, .1, undefined, [.03, .035, .06]);
       for (const h of [.5, .8]) strip(solid, o, h, o, h + .11, undefined, h > .6 ? [.8, .82, .86] : [.62, .64, .7]); // Geländer am Trottoir
       if (i % 2 === 0) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .82, c[2] + f[1]], [c[0], c[1] + .82, c[2]], undefined, [.6, .62, .68]); }
     }
-    if (i % 10 === 5) for (const g of [-1, 1]) { // Laternen, das Licht auf der Strasse malt der Shader
+    if (((i % 10) + 10) % 10 === 5) for (const g of shop ? [-1] : [-1, 1]) { // Laternen, das Licht auf der Strasse malt der Shader
       const x = Math.cos(p.a), y = Math.sin(p.a), b = pt(p, g * (W + .55), 0), k = pt(p, g * (W - 1.1), 6.5), up = (o, d, h) => [o[0] + x * d, o[1] + h, o[2] + y * d], ink = [.05, .06, .1], glow = [6, 5.2, 3.2];
       solid.quad(up(b, -.08, 0), up(b, .08, 0), up(b, .06, 6.6), up(b, -.06, 6.6), undefined, ink); solid.quad(up(b, 0, 6.5), up(b, 0, 6.65), up(k, 0, .12), up(k, 0, 0), undefined, ink);
       solid.quad(up(k, -.5, -.02), up(k, .5, -.02), up(k, .42, .16), up(k, -.42, .16), undefined, ink); solid.quad(up(k, -.42, -.14), up(k, .42, -.14), up(k, .5, -.02), up(k, -.5, -.02), undefined, glow);
     }
   }
-  for (const g of [-1, 1]) for (const far of [0, 1]) { // vordere Häuserzeile, dahinter Hochhäuser
+  for (const g of [-1, 1]) for (const far of [0, 1]) { if (shop && g > 0 && !far) continue; // vordere Häuserzeile, dahinter Hochhäuser
     let i = i0; const end = i0 + n;
     while (i < end) {
       let w = far ? 8 + ((r() * 4) | 0) : 5 + ((r() * 3) | 0); if (end - i - w < 4) w = end - i;
-      const H = far ? 34 + r() * 34 : 9 + r() * r() * 24, D = g * (far ? WALK + 17 : WALK), B = D + g * (far ? 16 : 13), j = Math.min(end, i + w - (far ? 1 : 0)), a = pt(N[i], D, .1), b = pt(N[j], D, .1), c = pt(N[i], B, .1), v = .82 + r() * .4, col = far ? [.62, .68, .86] : [v, v, v * 1.04], side = col.map((q) => q * .62);
+      const H = far ? 34 + r() * 34 : 9 + r() * r() * 24, D = g * (far ? WALK + 17 : WALK), B = D + g * (far ? 16 : 13), j = Math.min(end, i + w - (far ? 1 : 0)), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), v = .82 + r() * .4, col = far ? [.62, .68, .86] : [v, v, v * 1.04], side = col.map((q) => q * .62);
       const l = g < 0 ? [a, b] : [b, a], f = (r() * 8) | 0, tow = (h) => { const q = cell(f * 256, 0, 256, 1024); q[1] = q[3] - Math.min(1, h / 40) * (q[3] - q[1]); return q; };
       const y = far ? 0 : 4.5; if (!far) { const k = (r() * 8) | 0; quad(...l, 0, 4.5, cell((k % 4) * 512, 1024 + (k >> 2) * 256, 512, 256), [1, 1, 1]); }
       for (let h = y; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
       const sd = g < 0 ? [c, a] : [a, c]; for (let h = 0; h < H; h += 40) quad(...sd, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // Stirnseite zum Fahrer
       if (!far) { quad(...l, H, H + .5, [.002, .497, .003, .4975], [.5, .5, .5]);
-        if (r() < .75) { const m = Math.min(j - 1, i + 1 + ((r() * (w - 1)) | 0)), k = (r() * 16) | 0, h = 4.8 + r() * 2.5, z = 1.2 + r() * .5, u = cell(k * 128, 1536, 128, 512), e0 = g < 0 ? D + .1 : D - .1 - z, A = pt(N[m], e0, 0), E = pt(N[m], e0 + z, 0); quad(A, E, h, h + z * 3.6, u, [1.1, 1.1, 1.1]); const f = (o) => [o[0] + Math.sin(N[m].a) * .08, o[1], o[2] - Math.cos(N[m].a) * .08]; quad(f(E), f(A), h, h + z * 3.6, u, [1.1, 1.1, 1.1]); }
-        if (r() < .3) { const k = (r() * 16) | 0, u = cell(k * 128, 1536, 128, 512); const m = i + 1, A = pt(N[m], D - g * .12, 0), E = pt(N[Math.min(j, m + 1)], D - g * .12, 0); if (H > 13) quad(...(g < 0 ? [A, E] : [E, A]), H - 8, H - 1.4, u, [1.1, 1.1, 1.1]); } }
+        if (r() < .75) { const m = Math.min(j - 1, i + 1 + ((r() * (w - 1)) | 0)), k = (r() * 16) | 0, h = 4.8 + r() * 2.5, z = 1.2 + r() * .5, u = cell(k * 128, 1536, 128, 512), e0 = g < 0 ? D + .1 : D - .1 - z, A = pt(T.node(m), e0, 0), E = pt(T.node(m), e0 + z, 0); quad(A, E, h, h + z * 3.6, u, [1.1, 1.1, 1.1]); const f = (o) => [o[0] + Math.sin(T.node(m).a) * .08, o[1], o[2] - Math.cos(T.node(m).a) * .08]; quad(f(E), f(A), h, h + z * 3.6, u, [1.1, 1.1, 1.1]); }
+        if (r() < .3) { const k = (r() * 16) | 0, u = cell(k * 128, 1536, 128, 512); const m = i + 1, A = pt(T.node(m), D - g * .12, 0), E = pt(T.node(Math.min(j, m + 1)), D - g * .12, 0); if (H > 13) quad(...(g < 0 ? [A, E] : [E, A]), H - 8, H - 1.4, u, [1.1, 1.1, 1.1]); } }
       i += w;
     }
   }

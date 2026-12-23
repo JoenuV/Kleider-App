@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
 import { CARS, newCar, step, newRun, score, reach } from '../src/physics.js';
 import { makeBot } from './bot.js';
-import { drive } from './human.mjs';
+import { drive, human } from './human.mjs';
+import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
@@ -64,4 +65,23 @@ test('Hinter dem Start geht die Strasse nahtlos weiter und kreuzt die Strecke ni
     for (let i = -170; i < 0; i++) { const a = t.node(i), b = t.node(i + 1); assert.ok(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 2) < .01 && Math.abs(a.a - b.a) < .02); }
     for (let i = -170; i < -20; i += 5) for (let j = 0; j < 600; j += 5) { const a = t.node(i), b = t.nodes[j]; assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 30); }
   }
+});
+test('Heimweg: ab jeder Stelle führt die Strasse stetig und flach in die Stadt, jedes Auto parkt neben dem Laden', () => {
+  for (let s = 0; s < 48; s++) {
+    const t = new Track(s), from = 420 + s * 180; t.ensure(from + 120); t.goHome(from);
+    assert.ok(t.city % 60 === 0 && t.home % 60 === 0 && t.length >= t.home + 480 && t.corners.every((c) => c.end <= from + 18 || c.s >= t.city));
+    for (let i = 1; i < t.nodes.length; i++) { const a = t.nodes[i - 1], b = t.nodes[i]; assert.ok(Math.abs(a.k - b.k) < .008 && Math.hypot(a.x - b.x, a.z - b.z) > 1.99 && Math.abs(b.a) < 1.45); }
+    const g = t.at(t.home); assert.ok(Math.abs(t.at(t.home + 60).a - g.a) < 1e-9 && Math.abs(t.at(t.home + 60).y - g.y) < 1e-6);
+    for (let i = 0; i < from / 2 - 60; i += 3) assert.ok(Math.hypot(t.nodes[i].x - g.x, t.nodes[i].z - g.z) > 80);
+    const c = newCar(t, CARS[s % 6], s % 12 < 6), H = human(); let u, i = 0; const at = () => t.home + APPROACH - Math.min(215, Math.max(45, c.v * c.v / 20));
+    for (; c.s < at() && i < 120 * 400; i++) { if (i % 2 === 0) u = H(c); step(c, u, 1 / 120); }
+    assert.ok(c.s >= at() && c.s < t.home); const p = new Parking(c); let n = 0, o = { x: c.x, z: c.z, phi: c.phi, v: c.v };
+    for (; !p.done && n < 60 * 30; n++) { p.step(1 / 60); const m = Math.hypot(c.x - o.x, c.z - o.z); assert.ok(m < Math.max(.12, o.v / 50) + .05 && Math.abs(c.phi - o.phi) < .12, `Sprung ${s} ${p.phase} ${m}`); o = { x: c.x, z: c.z, phi: c.phi, v: c.v }; }
+    assert.ok(p.done && n < 60 * 16, 'dauert ' + n / 60); assert.ok(Math.abs(c.s - t.home - BAY) < .01 && Math.abs(c.d - DEEP) < .01 && Math.abs(c.phi - t.at(c.s).a + Math.PI / 2) < .01 && c.v === 0);
+  }
+});
+test('Einparken: das Auto berührt weder Laden noch Nachbarhaus', () => {
+  const t = Track.street(), c = newCar(t, CARS[0], false); c.s = t.home - 60; c.v = 25; const p = new Parking(c);
+  for (let n = 0; !p.done && n < 1800; n++) { p.step(1 / 60); const a = c.phi - t.at(c.s).a; for (const f of [-2.15, 0, 2.05]) for (const r of [-.86, .86]) { const u = c.s - t.home + Math.cos(a) * f - Math.sin(a) * r, d = c.d + Math.sin(a) * f + Math.cos(a) * r; assert.ok(d < FRONT - .3 || (d < 16 && u > BAY - 2.2 && u < BAY + 2.2), `Ecke ${u} ${d}`); } }
+  assert.ok(p.done);
 });

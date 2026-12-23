@@ -20,6 +20,7 @@ export class Track {
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
+    if (race === 'street') { this.level = -1e4; this.city = -1e4; this.home = 360; this.straight(900); return; }
     this.straight(130);
     if (race) this.town(); else this.ensure(400);
   }
@@ -28,7 +29,7 @@ export class Track {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
-    const flat = this.city === undefined ? 1 : Math.max(0, 1 - (s - this.city) / 120);
+    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120);
     const grade = (-0.055 - 0.025 * Math.sin(s / 170)) * flat;
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
   }
@@ -60,14 +61,23 @@ export class Track {
     while (this.length < PASS) { this.corner(); this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75); }
     this.straight(60 + (60 - (this.length % 60)) % 60); // Stadtgrenze auf einer Abschnittsgrenze
     while (this.length % 60) this.straight(STEP);
-    this.city = this.length; this.straight(80);
+    this.city = this.level = this.length; this.straight(80);
     if (Math.abs(this.heading) > 0.12) this.arc(150, Math.abs(this.heading), -Math.sign(this.heading));
     const d = this.r() < 0.5 ? -1 : 1;
     this.straight(90); this.arc(130, 0.6, d); this.straight(60); this.arc(130, 0.6, -d); this.straight(220);
     this.finish = this.length; this.straight(900);
   }
+  // Zeit abgelaufen: ab Meter `from` (noch nicht gebaut) neu weiterbauen, hinunter in die Stadt bis zum Laden bei `home`
+  goHome(from) {
+    this.nodes.length = from / STEP + 1; this.corners = this.corners.filter((c) => c.s < from - 4); for (const c of this.corners) c.end = Math.min(c.end, from + 18);
+    const k = this.nodes[this.nodes.length - 1].k; this.level = from; for (let i = 1; i <= 9; i++) this.push(k * (1 - i / 9)); this.heading = this.nodes[this.nodes.length - 1].a;
+    this.city = from + 120; this.straight(this.city + 30 - this.length); this.arc(170, 0.3, this.heading > 0 ? -1 : 1);
+    this.home = this.city + 240; this.straight(this.home + 480 - this.length);
+  }
+  // Die Strasse vor dem Laden, gerade und flach, für den Garage-Bildschirm
+  static street() { return new Track(1, 'street'); }
   ensure(s) {
-    if (this.finish) return;
+    if (this.finish || this.home) return;
     while (this.length < s) {
       this.corner();
       this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75);
