@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lerp, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
-// KingTwing_0: kleiner roter Stadtflitzer der 90er mit Froschaugen, dicken grauen Stossstangen und Radkappen
-const RED = 0xc42a22, GREY = 0x2b2e39, TRIM = 0x11131b, INNER = 0x0a0c12, GOLD = '#f2c230';
+// KingTwing_0: kleiner himmelblauer Stadtflitzer der 90er mit Froschaugen, dicken grauen Stossstangen und Radkappen
+const BLUE = 0x7ac3e1, GREY = 0x2b2e39, TRIM = 0x11131b, INNER = 0x0a0c12, GOLD = '#f2c230';
 const ZF = -1.19, ZR = 1.21, RY = .3, ARCH = .345;
-const SHAPE = { col: RED, ZF, ZR, RY, ARCH, hump: 0, drop: .02,
+const SHAPE = { col: BLUE, ZF, ZR, RY, ARCH, hump: 0, drop: .02,
   outline: [[0, -1.715], [.36, -1.7], [.58, -1.655], [.705, -1.565], [.77, -1.42], [.8, -1.19], [.808, -.7], [.812, 0], [.812, .7], [.804, 1.21], [.782, 1.45], [.72, 1.6], [.56, 1.672], [.3, 1.695], [0, 1.7]],
   shoulder: [[-1.715, .65], [-1.655, .685], [-1.58, .755], [-1.48, .82], [-1.25, .885], [-1, .93], [-.7, .955], [0, .965], [.8, .975], [1.4, .965], [1.7, .94]],
   middle: [[-1.715, .655], [-1.64, .72], [-1.55, .8], [-1.4, .875], [-1.2, .94], [-1, .995], [-.8, 1.05], [0, 1.08], [1.4, 1], [1.7, .945]],
@@ -37,7 +37,7 @@ export function buildKing() {
 
   // Stossstangen: dicke graue Schalen bis an die Radhäuser
   const bump = new Mesh(), lF = .99, lB = 1.02;
-  const shellBar = (at, L, y0, y1) => { const P = [[y0, -.02], [y0 + .02, .012], [.36, .03], [.5, .036], [y1 - .035, .036], [y1 - .008, .024], [y1, -.03]]; const q = range(-L, L, 44), o = at(0, .45, -.4); for (let i = 0; i < q.length - 1; i++) for (let k = 0; k < P.length - 1; k++) { const f = (s, [y, e]) => { const z = at(s, .5, 0)[2], dz0 = z - (z < 0 ? ZF : ZR), c = Math.abs(dz0) < ARCH + .02 ? RY + Math.sqrt((ARCH + .02) ** 2 - dz0 ** 2) : 0; return at(s, Math.max(y, Math.min(c, y1)), e); }; bump.quad(f(q[i], P[k]), f(q[i + 1], P[k]), f(q[i + 1], P[k + 1]), f(q[i], P[k + 1]), GREY, [o[0], (P[k][0] + P[k + 1][0]) / 2 - (k > 3 ? .05 : 0), o[2]]); } };
+  const shellBar = (at, L, y0, y1) => { const P = [[y0, -.02], [y0 + .02, .012], [.36, .03], [.5, .036], [y1 - .035, .036], [y1 - .008, .024], [y1, -.03]]; const q = range(-L, L, 44), o = at(0, .45, -.4); for (let i = 0; i < q.length - 1; i++) for (let k = 0; k < P.length - 1; k++) { const f = (s, [y, e]) => { const z = at(s, .5, 0)[2], dz0 = z - (z < 0 ? ZF : ZR), c = Math.abs(dz0) < ARCH + .003 ? RY + Math.sqrt((ARCH + .003) ** 2 - dz0 ** 2) : 0; return at(s, Math.max(y, Math.min(c, y1)), e); }; bump.quad(f(q[i], P[k]), f(q[i + 1], P[k]), f(q[i + 1], P[k + 1]), f(q[i], P[k + 1]), GREY, [o[0], (P[k][0] + P[k + 1][0]) / 2 - (k > 3 ? .05 : 0), o[2]]); } };
   shellBar(front, lF, .205, .645); shellBar(back, lB, .235, .665); add(body, bump, .012, false, .7);
   const bar = (bk, a, b, y0, y1, off, mat, n = 14) => strip(bk, a, b, typeof y0 === 'function' ? y0 : () => y0, typeof y1 === 'function' ? y1 : () => y1, off, mat, n);
   bar(false, -.36, .36, (s) => .583 + .012 * ss(.33, .36, Math.abs(s)), .618, .041, inner, 18); bar(false, -.6, .6, (s) => .275 + .05 * ss(.42, .6, Math.abs(s)), (s) => .365 - .02 * ss(.42, .6, Math.abs(s)), .037, inner, 22); for (const s of [-.32, -.16, 0, .16, .32]) bar(false, s - .004, s + .004, .285, .35, .041, dull, 1);
@@ -59,7 +59,7 @@ export function buildKing() {
   for (const x of X2) { const Z = range(1.05, 4.05, 14); slab(blk, Z.map((t) => { const p = roof(t, x * .9); return [p[0], p[1] - .008, p[2]]; }), Z.map((t) => { const p = roof(t, x * .965); return [p[0], p[1] - .008, p[2]]; }), .024, TRIM); } // Dachleisten
   { const p = roof(.12, -.965); blk.quad([p[0], p[1], p[2]], [p[0] - .01, p[1], p[2]], [p[0] - .035, p[1] + .74, p[2] + .32], [p[0] - .03, p[1] + .74, p[2] + .32], TRIM, [0, 1, 1]); } // Antenne
   add(body, blk, .009, false, .6);
-  { const Q = range(-.56, .56, 14), f = (z, y) => Q.map((u) => [u, y - .05 * u * u, z - .06 * u * u]); slab(d, f(1.17, 1.4), f(1.4, 1.425), .024, RED); add(body, d, .01, false, .6); body.add(patch([[[-.09, 1.41, 1.405], [.09, 1.41, 1.405], [.09, 1.436, 1.405], [-.09, 1.436, 1.405]]], basic(0x8a1620))); } // Dachkantenflügel
+  { const Q = range(-.56, .56, 14), f = (z, y) => Q.map((u) => [u, y - .05 * u * u, z - .06 * u * u]); slab(d, f(1.17, 1.4), f(1.4, 1.425), .024, BLUE); add(body, d, .01, false, .6); body.add(patch([[[-.09, 1.41, 1.405], [.09, 1.41, 1.405], [.09, 1.436, 1.405], [-.09, 1.436, 1.405]]], basic(0x8a1620))); } // Dachkantenflügel
   const ex = new Mesh(); for (const cx of [-.4, .4]) pipe(ex, cx, .262, [[.05, 1.4], [.055, 1.62], [.082, 1.68], [.088, 1.83], [.08, 1.835], [.072, 1.7]], 3, 1.75); add(body, ex, .01, false, .8);
 
   // Fugen und kleine Teile
@@ -69,7 +69,7 @@ export function buildKing() {
     const fl = S.fl(x), hd = S.hd(x);
     seam([[-.76, .94], [-.77, .6], [-.755, .4], [-.7, .325], [-.6, .3], [.4, .3], [.5, .34], [.54, .45], [.545, .95]], .009, fl); seam([[.54, .94], [.51, 1.36]], .009, (z, y) => side(z, y, x, .01));
     quad(x, -.72, .5, .565, .605, 0, grey, .014); quad(x, .57, .84, .565, .605, 0, grey, .014); quad(x, -.72, .5, .594, .6, 0, dull, .017); quad(x, .57, .84, .594, .6, 0, dull, .017); // Rammschutz
-    ring(x, .565, .8, .05, .062, basic(0x7c1814), .007); ring(x, .575, .8, .03, .045, gloss, .011); // Griffmulde
+    ring(x, .565, .8, .05, .062, basic(0x3a74b0), .007); ring(x, .575, .8, .03, .045, gloss, .011); // Griffmulde
     ring(x, -.845, .635, .032, .017, amber, .009); seam([[-.84, .4], [-.77, .4]], .008, fl); seam([[.54, .4], [ZR - ARCH - .01, .4]], .008, fl);
     if (x > 0) { const c = range(0, 6.2832, 16).map((t) => [.8 + Math.cos(t) * .075, .74 + Math.sin(t) * .075]); seam(c, .007, fl); } // Tankdeckel
     seam([[-.82, .88], [-1.1, .87], [-1.4, .87], [-1.56, .88]], .009, hd);
@@ -85,7 +85,7 @@ export function buildKing() {
   // Schriften
   const round = '"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Varela Round",Arial,sans-serif', plate = () => label('KING 0', .36, .11, '#14161f', '#f4f4ee', 'bold 58px sans-serif');
   { const p = back(0, .77, .02); put(plate(), 0, .755, p[2] + .012, 0); const q = front(0, .47, .055); put(plate(), 0, .47, q[2] - .008, Math.PI); put(crown(.085, .066), 0, .885, back(0, .885, .03)[2], 0); const g = up(0, .715, .03); put(crown(.095, .074), 0, .73, g[2] - .02, Math.PI, -.6); }
-  for (const [t, s, w] of [['KingTwing_0', -.4, .26], ['16V BITURBO', .4, .24]]) { const p = back(s, .72, .018); put(label(t, w, .05, '#f4f4f0', null, 'italic 900 38px ' + round), p[0], p[1], p[2] + .006, Math.sign(s) * .1); }
+  for (const [t, s, w] of [['KingTwing_0', -.4, .26], ['16V BITURBO', .4, .24]]) { const p = back(s, .72, .018); put(label(t, w, .05, '#10141f', null, 'italic 900 38px ' + round), p[0], p[1], p[2] + .006, Math.sign(s) * .1); }
   merge(body);
 
   const cap = capTex(), wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .708, RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .1, n: 7, b: .02, face: 0xc9cfdc, edge: 0x5a6072, lip: 0xc9cfdc, hub: 0xf2c230 }), .009, false, .5);
