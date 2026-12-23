@@ -39,7 +39,15 @@ export const roadMat = () => mat(`
   vec2 g=vec2(d,s)*1.6;vec2 id=floor(g);float t=fract(uT*1.6+h1(id)*7.);float r=length(fract(g)-.5);
   c+=.16*smoothstep(.05,.0,abs(r-t*.45))*(1.-t);
   c+=vec3(.5,.45,.22)*lamp(vP)*smoothstep(.55,.8,vn(vec2(d*3.,s*.25)))*.7;}
+ float L=vC.b-1.; if(L>.5){ // Stadt: Zebrastreifen, Zielfeld, Laternenlicht
+  if(vC.g>2.5)c=mix(c,vec3(.74,.76,.8)*wear,step(.5,fract(d*.8))*step(abs(d),5.2));
+  else if(vC.g>1.5)c=mix(vec3(.03,.035,.05),vec3(.95,.94,.9),mod(floor(d)+floor(s),2.));
+  float q=mod(s,20.)-10.; c+=(c*2.+.03)*vec3(1.,.82,.5)*band(exp(-q*q/34.-sq(abs(d)-4.6)/9.));}
  gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+// Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
+export const cityMat = (map) => mat(`
+ vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5);
+ gl_FragColor=vec4(mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l)),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
 export const wallMat = () => mat(`
  float s=vU.y,h=vU.x; float n=vn(vec2(s*.5,h*7.)); vec3 c=mix(vec3(.17,.19,.23),vec3(.27,.29,.33),smoothstep(.2,2.6,h));
  c*=mix(1.,.6,smoothstep(.66,.74,n)); c*=mix(1.,.72,smoothstep(.6,.7,vn(vec2(s*3.,h*.6)))*step(1.2,h));

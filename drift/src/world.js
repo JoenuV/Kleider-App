@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, rng } from './track.js';
-import { roadMat, wallMat, solidMat, groundMat, spriteMat } from './shader.js';
+import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat } from './shader.js';
+import { cityTex, buildCity } from './city.js';
 import { GATE } from './physics.js';
 
 const SEG = 30; // Knoten je Abschnitt
@@ -46,9 +47,9 @@ export class World {
   constructor(scene) {
     this.scene = scene; this.chunks = new Map();
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas()) };
-    this.gateMat = new THREE.MeshBasicMaterial({ map: gateTex(), side: THREE.DoubleSide });
+    this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; this.update(0, 99); }
+  reset(track) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (track.city) this.m.city ??= cityMat(cityTex()); this.update(0, 99); }
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
   update(s, budget = 1) {
     const L = SEG * STEP, a = Math.max(0, Math.floor((s - 25) / L)), b = Math.floor((s + 330) / L);
@@ -60,22 +61,30 @@ export class World {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
+    if (T.city <= i0 * STEP) {
+      const city = new Buf(), G = new THREE.Group(); buildCity(T, i0, SEG, { pt, road, solid, city });
+      G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); return G;
+    }
+    // Vor der Stadt laufen Hang und Tal flach aus
+    const flat = (s) => (T.city ? Math.min(1, Math.max(.04, (T.city - s) / 90)) : 1), hill = (n, d, h) => pt(n, d, h > 0 ? 2.6 + (h - 2.6) * flat(n.i * STEP) : h * flat(n.i * STEP));
     const blue = [.36, .42, .56], hi = [.55, .62, .76], ink = [.02, .025, .05];
     for (let i = i0; i < i0 + SEG; i++) {
       const p = T.nodes[i], q = T.nodes[i + 1], s = i * STEP, e = s + STEP;
+      p.i = i; q.i = i + 1;
+      const slope = (B, d0, h0, d1, h1) => B.quad(hill(p, d0, h0), hill(p, d1, h1), hill(q, d1, h1), hill(q, d0, h0));
       const strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
       strip(road, -W, 0, W, 0, [-W, s, W, s, W, e, -W, e]);
       strip(wall, W, 0, W + .25, 2.6, [0, s, 2.6, s, 2.6, e, 0, e]);
       strip(wall, W + .25, 2.6, W + .8, 2.62, [2.6, s, 2.7, s, 2.7, e, 2.6, e]);
-      strip(ground, W + .8, 2.6, W + 8, 7); strip(ground, W + 8, 7, W + 28, 24);
-      strip(ground, -W, 0, -W - 1.2, -.1); strip(ground, -W - 1.2, -.1, -W - 9, -7); strip(ground, -W - 9, -7, -W - 28, -20);
+      slope(ground, W + .8, 2.6, W + 8, 7); slope(ground, W + 8, 7, W + 28, 24);
+      strip(ground, -W, 0, -W - 1.2, -.1); slope(ground, -W - 1.2, -.1, -W - 9, -7); slope(ground, -W - 9, -7, -W - 28, -20);
       // Leitplanke
       const g = -W - .1;
       strip(solid, g, .42, g, .46, undefined, ink); strip(solid, g + .02, .46, g + .1, .56, undefined, blue); strip(solid, g + .1, .56, g + .02, .64, undefined, hi); strip(solid, g + .02, .64, g + .1, .74, undefined, blue); strip(solid, g + .1, .74, g, .84, undefined, hi); strip(solid, g, .84, g, .89, undefined, ink);
       if (i % 2 === 0) { const a = pt(p, g - .08, -.3), c = pt(p, g - .08, .8), f = [Math.sin(p.a) * .16, 0, -Math.cos(p.a) * .16], add = (u) => [u[0] + f[0], u[1], u[2] + f[2]]; solid.quad(a, add(a), add(c), c, undefined, [.25, .29, .4]); }
     }
     const board = (n, d, h, w, ht, cell, tw, col) => { // Bild quer zur Fahrbahn
-      const a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h), u0 = cell[0], u1 = cell[1];
+      const a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = (Math.abs(d) > W + 3 ? hill : pt)(n, d, h), u0 = cell[0], u1 = cell[1];
       spr.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], [u0, 0, u1, 0, u1, 1, u0, 1], col);
     };
     const tint = () => { const v = .8 + r() * .5; return [v, v, v * (.9 + r() * .2)]; };
@@ -95,21 +104,23 @@ export class World {
     }
     const G = new THREE.Group();
     G.add(road.mesh(this.m.road), wall.mesh(this.m.wall), ground.mesh(this.m.ground), solid.mesh(this.m.solid), spr.mesh(this.m.sprite));
-    const gs = Math.ceil((i0 * STEP + .01) / GATE) * GATE; // Zeittor
-    if (gs < (i0 + SEG) * STEP) {
-      const n = T.nodes[gs / STEP], a = pt(n, -W - .4, 4.6), b = pt(n, W + .2, 4.6), B = new Buf(), P = new Buf();
-      B.quad(a, b, [b[0], b[1] + 1.5, b[2]], [a[0], a[1] + 1.5, a[2]]); G.add(B.mesh(this.gateMat));
-      for (const o of [a, b]) { const x = Math.cos(n.a) * .18, z = Math.sin(n.a) * .18; P.quad([o[0] - x, n.y, o[2] - z], [o[0] + x, n.y, o[2] + z], [o[0] + x, o[1] + 1.6, o[2] + z], [o[0] - x, o[1] + 1.6, o[2] - z], undefined, [.8, .1, .12]); }
+    this.gate(G, i0, pt); return G;
+  }
+  gate(G, i0, pt) { // Zeittor, im Rennen Ortstafel und Ziel
+    const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.finish ? [[T.city - 2, 1], [T.finish, 2]] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
+    for (const [s, k] of l) if (on(s)) {
+      const n = T.nodes[s / STEP], a = pt(n, -W - .4, 4.6), b = pt(n, W + .2, 4.6), B = new Buf(), P = new Buf();
+      B.quad(a, b, [b[0], b[1] + 1.5, b[2]], [a[0], a[1] + 1.5, a[2]]); G.add(B.mesh(this.gateMat[k]));
+      for (const o of [a, b]) { const x = Math.cos(n.a) * .18, z = Math.sin(n.a) * .18; P.quad([o[0] - x, n.y, o[2] - z], [o[0] + x, n.y, o[2] + z], [o[0] + x, o[1] + 1.6, o[2] + z], [o[0] - x, o[1] + 1.6, o[2] - z], undefined, [[.8, .1, .12], [.5, .54, .62], [.86, .86, .84]][k]); }
       G.add(P.mesh(this.m.solid));
     }
-    return G;
   }
 }
-function gateTex() {
+function gateTex(text, col) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
-  x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#e0222b'; for (let i = -1; i < 24; i++) { if (i > 4 && i < 17) continue; x.beginPath(); x.moveTo(i * 48, 128); x.lineTo(i * 48 + 24, 128); x.lineTo(i * 48 + 60, 0); x.lineTo(i * 48 + 36, 0); x.fill(); }
-  x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8); const t = new THREE.CanvasTexture(c), write = () => { x.fillStyle = '#f4f1ea'; x.fillRect(300, 12, 470, 104); x.fillStyle = '#07090f'; x.font = '104px Nightpass,Impact,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('+ TIME', 535, 103); t.needsUpdate = true; };
-  write(); document.fonts?.load('104px Nightpass', '+ TIME').then(write, () => {}); return t;
+  x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 1024, 128); x.fillStyle = col; if (text === 'FINISH') { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) x.fillRect(i * 32, j * 32, 32, 32); } else for (let i = -1; i < 24; i++) { if (i > 4 && i < 17) continue; x.beginPath(); x.moveTo(i * 48, 128); x.lineTo(i * 48 + 24, 128); x.lineTo(i * 48 + 60, 0); x.lineTo(i * 48 + 36, 0); x.fill(); }
+  x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8); const t = new THREE.CanvasTexture(c), write = () => { x.fillStyle = '#f4f1ea'; x.fillRect(300, 12, 470, 104); x.fillStyle = '#07090f'; x.font = '104px Nightpass,Impact,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(text, 535, 103); t.needsUpdate = true; };
+  write(); document.fonts?.load('104px Nightpass', text).then(write, () => {}); return t;
 }
 
 export function sky() { // Panorama: Sterne, Mond, Bergketten, Stadtlichter

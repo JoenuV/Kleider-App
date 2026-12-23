@@ -7,6 +7,7 @@ export class Sound {
     const osc = (t, g, to) => { const o = c.createOscillator(), a = c.createGain(); o.type = t; a.gain.value = g; o.connect(a).connect(to); o.start(); return { o, a }; };
     const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3; this.eg = c.createGain(); this.eg.gain.value = 0; lp.connect(this.eg).connect(m);
     this.e = [osc('sawtooth', .3, lp), osc('square', .16, lp), osc('sawtooth', .13, lp)];
+    this.fg = c.createGain(); this.fg.gain.value = 0; const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1100; fl.connect(this.fg).connect(m); this.fe = [osc('sawtooth', .3, fl), osc('square', .14, fl)];
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
     const loop = (type, f, q) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(m); s.start(); return { l, g }; };
     this.sq = loop('bandpass', 1500, 9); this.sq2 = loop('bandpass', 2350, 14); this.wind = loop('lowpass', 500, .5); this.rain = loop('highpass', 2600, .4);
@@ -18,6 +19,7 @@ export class Sound {
     const q = live ? slip * (wet ? .35 : 1) : 0; s(this.sq.g.gain, q * .55); s(this.sq2.g.gain, q * .3); s(this.sq.l.frequency, 1150 + v * 12 + Math.random() * 120); s(this.sq2.l.frequency, 1900 + v * 16 + Math.random() * 180);
     s(this.wind.g.gain, live ? v * .006 : 0); s(this.rain.g.gain, wet ? .05 : 0, .3);
   }
+  foe(rpm, near, dv) { if (!this.c) return; const t = this.c.currentTime, f = (44 + rpm * 140) * (1 + dv * .004); this.fe.forEach((e, i) => e.o.frequency.setTargetAtTime(f * [1, 1.99][i], t, .05)); this.fg.gain.setTargetAtTime(near * .2, t, .06); } // Motor des Gegners
   hit(f, dur, g) { if (!this.c) return; const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = f; a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(l).connect(a).connect(this.m); s.start(); s.stop(c.currentTime + dur); }
   boom(g = .9) { if (!this.c) return; const c = this.c, o = c.createOscillator(), a = c.createGain(), t = c.currentTime; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(38, t + .28); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + .42); o.connect(a).connect(this.m); o.start(t); o.stop(t + .45); this.hit(1400, .12, g * .6); }
   bang(k = 1) { // Fehlzündung: harter Knall mit kurzem Fauchen

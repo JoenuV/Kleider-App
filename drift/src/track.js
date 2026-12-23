@@ -2,6 +2,7 @@
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
 export const HALF_W = 6; // halbe Strassenbreite
+export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
 const MAX_A = 1.3; // Heading bleibt begrenzt, damit sich die Strecke nie kreuzt
 
 export function rng(seed) {
@@ -14,20 +15,21 @@ export function rng(seed) {
 }
 
 export class Track {
-  constructor(seed) {
+  constructor(seed, race = false) {
     this.r = rng(seed);
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
     this.straight(130);
-    this.ensure(400);
+    if (race) this.town(); else this.ensure(400);
   }
   get length() { return (this.nodes.length - 1) * STEP; }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
-    const grade = -0.055 - 0.025 * Math.sin(s / 170);
+    const flat = this.city === undefined ? 1 : Math.max(0, 1 - (s - this.city) / 120);
+    const grade = (-0.055 - 0.025 * Math.sin(s / 170)) * flat;
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
   }
   straight(len) { for (let i = 0; i < len / STEP; i++) this.push(0); }
@@ -38,7 +40,9 @@ export class Track {
     const left = this.heading + MAX_A, right = MAX_A - this.heading; // Platz je Seite
     let dir = r() < 0.5 ? -1 : 1;
     if ((dir < 0 ? left : right) < 0.6 || (r() < 0.6 && (dir < 0 ? left < right : right < left))) dir = -dir;
-    turn = Math.min(turn, dir < 0 ? left : right);
+    this.arc(radius, Math.min(turn, dir < 0 ? left : right), dir);
+  }
+  arc(radius, turn, dir) {
     const kMax = 1 / radius, ramp = 18;
     const hold = turn / kMax - ramp;
     const len = Math.max(ramp * 2, hold + ramp * 2);
@@ -51,7 +55,19 @@ export class Track {
     this.heading = this.nodes[this.nodes.length - 1].a;
     this.corners.push({ s: s0, end: this.length, dir, radius: 1 / peak, turn });
   }
+  // Rennstrecke mit Ende: Pass, dann Stadt mit weiten Bögen, Zielgerade und Auslauf
+  town() {
+    while (this.length < PASS) { this.corner(); this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75); }
+    this.straight(60 + (60 - (this.length % 60)) % 60); // Stadtgrenze auf einer Abschnittsgrenze
+    while (this.length % 60) this.straight(STEP);
+    this.city = this.length; this.straight(80);
+    if (Math.abs(this.heading) > 0.12) this.arc(150, Math.abs(this.heading), -Math.sign(this.heading));
+    const d = this.r() < 0.5 ? -1 : 1;
+    this.straight(90); this.arc(130, 0.6, d); this.straight(60); this.arc(130, 0.6, -d); this.straight(220);
+    this.finish = this.length; this.straight(900);
+  }
   ensure(s) {
+    if (this.finish) return;
     while (this.length < s) {
       this.corner();
       this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75);

@@ -22,9 +22,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 // phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
-export function newCar(track, spec, wet) {
+export function newCar(track, spec, wet, d = 0) {
   const p = track.at(6);
-  return { track, spec, wet, x: p.x, y: p.y, z: p.z, phi: 0, beta: 0, v: 0, s: 6, d: 0, steer: 0,
+  return { track, spec, wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: 0, beta: 0, v: 0, s: 6, d, steer: 0,
     drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0 };
 }
 

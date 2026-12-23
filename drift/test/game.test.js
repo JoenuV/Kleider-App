@@ -4,6 +4,7 @@ import { Track, HALF_W } from '../src/track.js';
 import { CARS, newCar, step, newRun, score, reach } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive } from './human.mjs';
+import { duel } from './duel.mjs';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -40,4 +41,20 @@ test('Fahrgefühl: Twingo beherrschbar und klar schneller, Miata in der Mitte', 
   const r = Object.fromEntries(CARS.map((s) => [s.id, drive(s)])); console.log(JSON.stringify(r));
   assert.ok(r.king.aufprallProKm < .3, 'Twingo knallt zu oft in die Wand'); assert.ok(r.king.schnitt > r.oni.schnitt * 1.2);
   assert.ok(r.miata.schnitt > r.hachi.schnitt && r.miata.schnitt < r.oni.schnitt); assert.ok(r.miata.aufprallProKm < .3);
+});
+test('Rennstrecke: Stadt mit Ziel, kreuzt sich nicht, Zielgerade gerade und flach', () => {
+  for (let s = 0; s < 40; s++) {
+    const t = new Track(s, true); assert.equal(t.city % 60, 0); assert.ok(t.finish > 2900 && t.finish < 4200, 'Länge ' + t.finish); assert.ok(t.length > t.finish + 600);
+    for (const n of t.nodes) { assert.ok(Math.abs(n.a) < 1.45); assert.ok(Math.abs(n.k) < 1 / 28); }
+    for (let m = t.finish - 200; m < t.finish + 600; m += 20) { const p = t.at(m); assert.ok(Math.abs(p.k) < 1e-6 && Math.abs(p.a) < .2); assert.ok(Math.abs(t.at(m + 2).y - p.y) < .01); }
+  }
+});
+test('Rennen: beide kommen an, bleiben auf der Strasse, es ist knapp und beide können gewinnen', () => {
+  let wins = 0, n = 0;
+  for (const wet of [false, true]) for (const me of CARS) for (const own of CARS) if (own !== me) {
+    const r = duel(me, own, 20 + n, wet), id = me.id + ' gegen ' + own.id; n++; if (r.won) wins++;
+    assert.ok(r.me && r.foe, id + ' nicht angekommen'); assert.ok(Math.abs(r.me - r.foe) < 6, id + ' Abstand ' + (r.me - r.foe)); assert.ok(r.worst < .05, id + ' in der Wand ' + r.worst); assert.ok(r.deep < .12, id + ' ineinander ' + r.deep);
+    const [s, d, v, fs, fd, fv] = r.park; assert.ok(v < .5 && fv < .5 && s > 100 && fs > 100 && Math.abs(d - fd) > 3, id + ' geparkt ' + r.park);
+  }
+  console.log('Siege', wins, 'von', n); assert.ok(wins > n * .3 && wins < n * .85);
 });

@@ -9,8 +9,10 @@ Beides wird erzeugt, Änderungen gehören in `src/`:
 
 ```bash
 npm install
-npm test        # Testfahrer fährt alle Autos, trocken und nass
+npm test        # Testfahrer fährt alle Autos, trocken und nass, und jedes Duell
 npm run build
 ```
 
-Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`.
+Zwei Spielarten: «Drift run» (Zeittore und Punkte) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
+
+Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.

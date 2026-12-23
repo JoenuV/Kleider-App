@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lerp } from './carparts.js';
 // Rauch, Funken, Reifenspuren, Rücklichtbahnen, Regen
 export class Puffs {
-  constructor(scene, n = 110) {
+  constructor(scene, n = 170) {
     this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 }));
     const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS: { value: 500 } },
@@ -37,11 +37,11 @@ export class Ribbon { // Leuchtbahn hinter einem Rücklicht
 }
 export class Skids {
   constructor(scene, n = 420) {
-    this.n = n; this.i = 0; this.last = [null, null]; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
+    this.n = n; this.i = 0; this.last = [null, null, null, null]; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
     const ix = []; for (let i = 0; i < n; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070d, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   }
-  clear() { this.g.attributes.position.array.fill(0); this.g.attributes.position.needsUpdate = true; this.last = [null, null]; }
+  clear() { this.g.attributes.position.array.fill(0); this.g.attributes.position.needsUpdate = true; this.last = [null, null, null, null]; }
   add(k, p, rx, rz) {
     if (!p) { this.last[k] = null; return; } const l = this.last[k], c = [p.x - rx * .1, p.y, p.z - rz * .1, p.x + rx * .1, p.y, p.z + rz * .1];
     if (l) { if (Math.hypot(l[0] - c[0], l[2] - c[2]) < .5) return; const a = this.g.attributes.position; a.array.set([...l, ...c], (this.i++ % this.n) * 12); a.needsUpdate = true; } this.last[k] = c;
