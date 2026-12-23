@@ -13,4 +13,4 @@ npm test        # Testfahrer fährt alle Autos, trocken und nass
 npm run build
 ```
 
-Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js`, Streckenaufbau in `src/track.js`.
+Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (Hachi: `src/hachi.js`), Streckenaufbau in `src/track.js`.

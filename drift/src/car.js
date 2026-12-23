@@ -1,11 +1,9 @@
 import * as THREE from 'three';
-import { carMat } from './shader.js';
+import { Mesh, add, label, lineMat, INK, GLASS } from './carparts.js';
+import { buildHachi } from './hachi.js';
 
-const INK = 0x07090f, GLASS = 0x141b2b;
 // st: Stationen der Karosserie [z, halbe Breite, Oberkante]; cab: Kabine [z vorn, z Dach vorn, z Dach hinten, z hinten, Dachhöhe, halbe Dachbreite]
 const LOOK = {
-  hachi: { body: 0xe9ebf2, low: 0x10131c, hood: 0x10131c, lampR: 'block', pop: true, wing: 0,
-    st: [[-2.1, .74, .6], [-1.95, .8, .69], [-.8, .83, .88], [.4, .83, .91], [1.6, .82, .93], [2.03, .78, .9], [2.1, .76, .6]], cab: [-.85, -.12, .95, 1.86, 1.33, .58], text: '夜走り' },
   kaze: { body: 0xf0b91f, low: 0x15161c, hood: 0xf0b91f, lampR: 'round', pop: true, wing: .22,
     st: [[-2.15, .76, .5], [-1.95, .84, .6], [-.7, .87, .82], [.4, .87, .87], [1.6, .86, .92], [2.05, .8, .9], [2.12, .78, .56]], cab: [-.75, .1, .85, 1.7, 1.21, .54], text: '風' },
   oni: { body: 0x23262f, low: 0x0c0e14, hood: 0x23262f, lampR: 'four', pop: false, wing: .3,
@@ -14,58 +12,8 @@ const LOOK = {
     st: [[-2.15, .8, .62], [-1.95, .86, .74], [-.85, .88, .92], [.4, .88, .95], [1.5, .87, .99], [2.12, .84, .99], [2.2, .82, .6]], cab: [-.9, -.2, .85, 1.45, 1.42, .62], text: '雪' },
 };
 
-class Mesh {
-  constructor() { this.p = []; this.c = []; }
-  tri(a, b, c, col, o) {
-    const A = new THREE.Vector3(...a), n = new THREE.Vector3(...b).sub(A).cross(new THREE.Vector3(...c).sub(A));
-    const m = new THREE.Vector3((a[0] + b[0] + c[0]) / 3 - o[0], (a[1] + b[1] + c[1]) / 3 - o[1], (a[2] + b[2] + c[2]) / 3 - o[2]);
-    if (n.lengthSq() < 1e-10) return;
-    if (n.dot(m) < 0) [b, c] = [c, b];
-    this.p.push(...a, ...b, ...c); const k = new THREE.Color(col); for (let i = 0; i < 3; i++) this.c.push(k.r, k.g, k.b);
-  }
-  quad(a, b, c, d, col, o = [0, .6, 0]) { this.tri(a, b, c, col, o); this.tri(a, c, d, col, o); }
-  box(w, h, l, x, y, z, col, top = 1) {
-    const v = (i, j, k) => [x + (i * w * (j > 0 ? top : 1)) / 2, y + (j * h) / 2, z + (k * l) / 2], o = [x, y, z];
-    const f = [[[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[-1, -1, -1], [-1, 1, -1], [-1, 1, 1], [-1, -1, 1]],
-      [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]];
-    for (const q of f) this.quad(...q.map((e) => v(...e)), col, o);
-  }
-  // Rechteck innerhalb eines Vierecks, leicht nach aussen versetzt
-  inset(q, u0, v0, u1, v1, col, off = .012, o = [0, .6, 0]) {
-    const V = q.map((e) => new THREE.Vector3(...e)), at = (u, v) => V[0].clone().lerp(V[1], u).lerp(V[3].clone().lerp(V[2], u), v);
-    const n = V[1].clone().sub(V[0]).cross(V[3].clone().sub(V[0])).normalize();
-    if (n.dot(at(.5, .5).sub(new THREE.Vector3(...o))) < 0) n.negate();
-    const r = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => at(u, v).addScaledVector(n, off).toArray());
-    this.quad(...r, col, o); return r;
-  }
-  geo() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((this.p.length / 3) * 2), 2)); g.computeVertexNormals(); return g;
-  }
-}
-function hull(g, t) { // Tuschekontur: aufgeblähte Rückseite
-  const p = g.attributes.position, n = g.attributes.normal, m = new Map(), key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 200)).join();
-  for (let i = 0; i < p.count; i++) { const k = key(i), v = m.get(k) || new THREE.Vector3(); m.set(k, v.add(new THREE.Vector3().fromBufferAttribute(n, i))); }
-  for (const v of m.values()) v.normalize();
-  const o = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const v = m.get(key(i)); o[i * 3] = p.getX(i) + v.x * t; o[i * 3 + 1] = p.getY(i) + v.y * t; o[i * 3 + 2] = p.getZ(i) + v.z * t; }
-  const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(o, 3)); return h;
-}
-const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-const lineMat = new THREE.LineBasicMaterial({ color: INK });
-function add(group, m, t = .022, lines = true) {
-  const g = m.geo(); group.add(new THREE.Mesh(g, carMat()), new THREE.Mesh(hull(g, t), inkMat));
-  if (lines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), lineMat));
-}
-function label(text, w, h, ink, bg, font) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = (256 * h) / w; const x = c.getContext('2d');
-  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, 256, c.height); x.strokeStyle = ink; x.lineWidth = 10; x.strokeRect(0, 0, 256, c.height); }
-  x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font; x.fillText(text, 128, c.height / 2 + 4, 236);
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
-}
-
 export function buildCar(id) {
+  if (id === 'hachi') return buildHachi();
   const L = LOOK[id], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = new Mesh(), S = L.st, mid = .47, bot = .22;
   for (let i = 0; i < S.length - 1; i++) {
@@ -98,7 +46,7 @@ export function buildCar(id) {
   }
   add(body, m);
   const d = new Mesh();
-  d.box(wr * 2.06, .2, .2, 0, .36, zr + .02, L.body, .97); d.box(wf * 2.04, .2, .18, 0, .34, zf, id === 'hachi' ? L.low : L.body, .97);
+  d.box(wr * 2.06, .2, .2, 0, .36, zr + .02, L.body, .97); d.box(wf * 2.04, .2, .18, 0, .34, zf, L.body, .97);
   for (const x of [-1, 1]) d.box(.2, .13, .12, x * (bw + .1), .96, c0 + .42, L.body);
   if (L.pop) for (const x of [-1, 1]) d.box(.36, .15, .2, x * .5, S[1][2] + .13, S[1][0] + .22, L.low);
   if (L.wing) { d.box(wr * 1.94, .045, .28, 0, rear + L.wing, zr - .16, L.body); for (const x of [-1, 1]) d.box(.05, L.wing, .16, x * wr * .7, rear + L.wing / 2, zr - .16, L.low); }
@@ -108,12 +56,12 @@ export function buildCar(id) {
   body.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...back[0], ...back[1]], 3)), lineMat));
 
   // Leuchten
-  const red = new THREE.MeshBasicMaterial({ color: 0xd3242a }), core = new THREE.MeshBasicMaterial({ color: 0xffc46a }), amber = new THREE.MeshBasicMaterial({ color: 0xe2701c }), beam = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+  const red = new THREE.MeshBasicMaterial({ color: 0xd3242a }), core = new THREE.MeshBasicMaterial({ color: 0xffc46a }), beam = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
   const flat = (w, h, x, y, z, mt, round) => { const q = new THREE.Mesh(round ? new THREE.CircleGeometry(w / 2, 16) : new THREE.PlaneGeometry(w, h), mt); q.position.set(x, y, z); body.add(q); return q; };
   const lz = zr + .03, ly = .56, bx = [];
   if (L.lampR === 'wide') flat(wr * 1.8, .1, 0, ly + .1, lz, red);
   for (const x of [-1, 1]) {
-    if (L.lampR === 'block' || L.lampR === 'wide') { flat(.44, .17, x * .5, ly, lz, red); if (id === 'hachi') flat(.09, .17, x * .69, ly, lz + .005, amber); for (const q of [.4, .54]) flat(.09, .09, x * q, ly, lz + .01, core); }
+    if (L.lampR === 'block' || L.lampR === 'wide') { flat(.44, .17, x * .5, ly, lz, red); for (const q of [.4, .54]) flat(.09, .09, x * q, ly, lz + .01, core); }
     else { for (const q of L.lampR === 'four' ? [.32, .6] : [.36, .58]) { flat(.2, .2, x * q, ly, lz, red, true); flat(.09, .09, x * q, ly, lz + .01, core, true); } }
     bx.push(new THREE.Vector3(x * .5, ly, lz));
     const h = flat(L.pop ? .28 : .34, .1, x * (L.pop ? .5 : .56), L.pop ? S[1][2] + .13 : .56, L.pop ? S[1][0] + .1 : zf - .02, beam); h.rotation.y = Math.PI;
