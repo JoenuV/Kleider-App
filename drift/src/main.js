@@ -7,6 +7,7 @@ import { World, sky } from './world.js';
 import { Puffs, Ribbon, Skids, Rain } from './fx.js';
 import { Overlay } from './overlay.js';
 import { Sound } from './audio.js';
+import { Pixel } from './pixel.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('nightpass.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nightpass.' + k, JSON.stringify(v)); } catch { /* privat */ } } };
@@ -21,9 +22,16 @@ function boot() {
   const models = CARS.map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
 
   let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = store.get('regen', false), mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orbit = 0, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
+  const pixel = new Pixel(); let px = store.get('pixel', false);
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
-  function resize() { const w = innerWidth, h = innerHeight; gl.setPixelRatio(ratio); gl.setSize(w, h, false); cam.aspect = w / h; puffs.m.uniforms.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
+  function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; document.body.classList.toggle('px', px);
+    if (px) { // rund 160 Bildpunkte auf der kurzen Seite, hochskaliert wird per CSS
+      const dpr = devicePixelRatio || 1, cell = Math.max(1, Math.round((Math.min(w, h) * dpr) / 160)) / dpr, lw = Math.round(w / cell), lh = Math.round(h / cell);
+      gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
+    }
+    gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
+  const draw = () => (px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   function setup(seed) {
     track = new Track(seed); car = newCar(track, CARS[sel], wet); run = newRun(wet); U.uWet.value = wet ? 1 : 0; rain.o.visible = wet;
     U.uFog.value.set(wet ? 0x101a30 : 0x0c1832); world.reset(track); trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; pose(0); hud();
@@ -114,6 +122,8 @@ function boot() {
   $('go').onclick = $('again').onclick = $('restart').onclick = go; $('home').onclick = $('quit').onclick = garage; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
   const muted = () => { snd.mute(!store.get('stumm', false)); $('mute').setAttribute('aria-pressed', store.get('stumm', false)); $('mute').setAttribute('aria-label', store.get('stumm', false) ? 'Turn sound on' : 'Turn sound off'); };
   $('mute').onclick = () => { store.set('stumm', !store.get('stumm', false)); muted(); }; muted();
+  const look = () => $('pixel').setAttribute('aria-pressed', px); look();
+  $('pixel').onclick = () => { px = !px; store.set('pixel', px); look(); resize(); draw(); snd.blip(px ? [330, 660] : [660, 330], .08); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.c?.suspend(); } else if (mode !== 'pause') snd.c?.resume(); });
   // Garage: Auto per Wisch wechseln
   let sx = null; $('gl').addEventListener('pointerdown', (e) => (sx = e.clientX)); addEventListener('pointerup', (e) => { if (sx !== null && mode === 'garage' && Math.abs(e.clientX - sx) > 50) pick(e.clientX < sx ? 1 : -1); sx = null; });
@@ -164,8 +174,8 @@ function boot() {
       puffs.update(dt); camera(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
       const live = mode === 'drive' || mode === 'count'; snd.set(mode === 'count' ? .3 + .2 * Math.sin(now / 130) : revs(), car.braking ? .2 : 1, car.drift ? clamp(Math.abs(car.beta) * 1.4, 0, 1) : 0, car.v, wet, live);
       ink.draw(dt, mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) : 0, W() / 2, Hh() * .36);
-      gl.render(scene, cam);
-      frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
+      draw();
+      frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else snd.set(.1, 0, 0, 0, false, false);
   }
   const api = { bot: null, get state() { return { mode, car, run, info: gl.info.render }; } }; window.nightpass = api;
