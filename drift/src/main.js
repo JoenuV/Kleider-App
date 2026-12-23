@@ -21,7 +21,7 @@ function boot() {
   const world = new World(scene), puffs = new Puffs(scene), skids = new Skids(scene), rain = new Rain(scene), trails = [0, 1].map(() => new Ribbon(scene)), ink = new Overlay($('ink')), snd = new Sound();
   const models = CARS.map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
 
-  let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = store.get('regen', false), mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orbit = 0, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
+  let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = store.get('regen', false), mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 2.5, tilt = .19, spin = 0, idle = 9, held = null, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
   const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
@@ -50,17 +50,32 @@ function boot() {
   function camera(dt) {
     const port = cam.aspect < 1, p = car;
     if (mode === 'garage') {
-      orbit += dt * .22; const a = 1.72 + Math.sin(orbit + .85) * 1.08, R = port ? 7.9 : 7.4; cam.fov = port ? 56 : 42; cam.position.set(p.x + Math.sin(a) * R, p.y + 1.75, p.z - Math.cos(a) * R); cam.up.set(0, 1, 0);
-      const sx = port ? 0 : 1.9; cam.lookAt(p.x - Math.cos(a) * sx, p.y + (port ? -.35 : .45), p.z - Math.sin(a) * sx - Math.cos(a) * .7);
+      // rundum drehbar: der Finger führt, danach Schwung, nach kurzer Pause dreht es von selbst weiter
+      idle += dt; if (held === null) { orb += spin * dt; spin *= Math.exp(-dt * 3); orb += dt * .22 * clamp((idle - 1.5) / 1.5, 0, 1); }
+      const R = port ? 8.1 : 7.4, x = Math.sin(orb), z = Math.cos(orb), sx = port ? 0 : 1.9; cam.fov = port ? 56 : 42; cam.up.set(0, 1, 0);
+      cam.position.set(p.x + x * R * Math.cos(tilt), p.y + .3 + R * Math.sin(tilt) + Math.max(0, -x) * .8, p.z - z * R * Math.cos(tilt)); cam.lookAt(p.x - z * sx, p.y + (port ? -.8 : .45), p.z - x * sx - z * (port ? 0 : .2));
     } else {
       const k = 1 - Math.exp(-dt * 6.5), v = car.v / 45; cama += (car.phi + car.beta * .12 - cama) * k; roll += (car.beta * -.13 - roll) * (1 - Math.exp(-dt * 4)); shake *= Math.exp(-dt * 7);
       const R = (port ? 5.9 : 5.6) + v * .7, H = port ? 3.05 : 2.5, s = Math.sin(cama), c = Math.cos(cama), j = ink.calm ? 0 : shake + (car.boost > 0 ? .03 : 0), n = () => (Math.random() - .5) * j;
       const side = clamp(-car.d * .12, -.6, .6); cam.position.set(p.x - s * R + c * side + n(), p.y + H + n(), p.z + c * R + s * side + n()); cam.up.set(c * Math.sin(roll), Math.cos(roll), s * Math.sin(roll));
-      cam.lookAt(p.x + s * 3.2, p.y + (port ? -.05 : .55), p.z - c * 3.2); cam.fov += ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0) - cam.fov) * k;
+      aim.set(p.x + s * 3.2, p.y + (port ? -.05 : .55), p.z - c * 3.2); if (mode === 'count' && !ink.calm) return intro(port);
+      cam.lookAt(aim); cam.fov += ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0) - cam.fov) * k;
     }
+    settle();
+  }
+  const aim = new THREE.Vector3(), eye = new THREE.Vector3(), at3 = new THREE.Vector3();
+  function settle() {
     cam.updateProjectionMatrix(); dome.position.set(cam.position.x, cam.position.y + 14, cam.position.z); U.uCam.value.copy(cam.position);
   }
 
+  // Countdown: 3 von vorn, 2 der Seite entlang, 1 schräg von hinten und weiter in die Fahrkamera
+  function intro(port) {
+    const s = Math.sin(car.phi), c = Math.cos(car.phi), y = track.at(car.s).y, t = clamp(Math.ceil(count) - count, 0, 1), set = (v, f, r, h) => v.set(car.x + s * f + c * r, y + h, car.z - c * f + s * r); let fov;
+    if (count > 2) { set(eye, 5.6 - t * .5, -2.3 + t * 1.1, .62 + t * .12); set(at3, .7, 0, port ? .62 : .55); fov = port ? 58 : 38; }
+    else if (count > 1) { set(eye, 2.3 - t * 3, 4.5, .8); set(at3, 1.3 - t * 2.4, 0, .62); fov = port ? 66 : 42; }
+    else { const e = t * t * (3 - 2 * t); set(eye, -4.7, -2.5, 1.15); set(at3, 0, .15, .6); eye.lerp(cam.position, e); at3.lerp(aim, e); fov = (port ? 58 : 42) + e * (port ? 6 : 8); }
+    cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(at3); cam.fov = fov; settle();
+  }
   const v3 = new THREE.Vector3();
   function effects(dt) {
     const h = car.phi + car.beta, rx = Math.cos(h), rz = Math.sin(h), slip = car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + (car.braking ? .3 : 0);
@@ -87,7 +102,7 @@ function boot() {
       if (e === 'mult') { snd.blip([520 + run.mult * 90], .09); $('mult').classList.remove('pop'); void $('mult').offsetWidth; $('mult').classList.add('pop'); }
     }
   }
-  let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.className = ''; void t.offsetWidth; t.className = 'show'; clearTimeout(tt); tt = setTimeout(() => (t.className = ''), 1300); }
+  let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1300); }
 
   const ticks = Array.from({ length: 16 }, () => $('rev').appendChild(document.createElement('i')));
   const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
@@ -103,15 +118,15 @@ function boot() {
   // Garage
   const STAT = ['Speed', 'Accel', 'Grip', 'Drift'];
   function garage() {
-    mode = 'garage'; document.body.dataset.mode = mode; setup(store.get('strecke', 5)); const c = CARS[sel]; txt('name', c.name); txt('kindc', c.kind); txt('info', c.note);
+    mode = 'garage'; document.body.dataset.mode = mode; document.body.classList.remove('intro', 'wait'); setup(store.get('strecke', 5)); const c = CARS[sel]; txt('name', c.name); txt('kindc', c.kind); txt('info', c.note);
     $('stats').innerHTML = STAT.map((s, i) => `<div><span>${s}</span><b role="img" aria-label="${c.stats[i]} out of 10">${Array.from({ length: 10 }, (_, k) => `<i class="${k < c.stats[i] ? 'on' : ''}"></i>`).join('')}</b></div>`).join('');
     $('dry').setAttribute('aria-pressed', !wet); $('wet').setAttribute('aria-pressed', wet); const b = store.get('best', {})[key()]; txt('best', b ? 'Best ' + num(b.score) + ' points, ' + (b.m / 1000).toFixed(1) + ' km' : 'No best run with this setup yet');
     store.set('auto', sel); store.set('regen', wet);
   }
   const key = () => CARS[sel].id + (wet ? '-regen' : '');
-  const pick = (d) => { popK = -.6; orbit = 0; sel = (sel + d + CARS.length) % CARS.length; garage(); snd.blip([440], .08); };
+  const pick = (d) => { popK = -.6; idle = 0; sel = (sel + d + CARS.length) % CARS.length; garage(); snd.blip([440], .08); };
   function go() {
-    snd.start(); setup((Math.random() * 1e9) | 0); mode = 'count'; document.body.dataset.mode = 'drive'; count = 3; txt('count', '3'); $('count').className = 'on'; snd.blip([440]); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
+    snd.start(); setup((Math.random() * 1e9) | 0); mode = 'count'; document.body.dataset.mode = 'drive'; count = 3; popK = -.8; document.body.classList.add('intro', 'wait'); txt('count', '3'); $('count').classList.remove('on'); void $('count').offsetWidth; $('count').classList.add('on'); snd.blip([440]); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
   }
   function finish() {
     mode = 'end'; document.body.dataset.mode = 'end'; release(); const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: car.s }; store.set('best', all); }
@@ -127,8 +142,11 @@ function boot() {
   const look = () => $('pixel').setAttribute('aria-pressed', px); look();
   $('pixel').onclick = () => { px = !px; store.set('pixel', px); look(); resize(); draw(); snd.blip(px ? [330, 660] : [660, 330], .08); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.c?.suspend(); } else if (mode !== 'pause') snd.c?.resume(); });
-  // Garage: Auto per Wisch wechseln
-  let sx = null; $('gl').addEventListener('pointerdown', (e) => (sx = e.clientX)); addEventListener('pointerup', (e) => { if (sx !== null && mode === 'garage' && Math.abs(e.clientX - sx) > 50) pick(e.clientX < sx ? 1 : -1); sx = null; });
+  // Garage: Auto mit dem Finger drehen, hoch und runter ändert die Blickhöhe
+  let ox = 0, oy = 0, ot = 0; const turned = () => $('turn').classList.toggle('on', !store.get('gedreht', false)); turned();
+  $('gl').addEventListener('pointerdown', (e) => { if (mode !== 'garage') return; held = e.pointerId; ox = e.clientX; oy = e.clientY; ot = e.timeStamp; spin = 0; });
+  addEventListener('pointermove', (e) => { if (e.pointerId !== held) return; const dx = (e.clientX - ox) * -.0085, ms = Math.max(4, e.timeStamp - ot); orb += dx; tilt = clamp(tilt + (e.clientY - oy) * .004, .03, .62); spin = spin * .6 + clamp(dx / ms * 1000, -7, 7) * .4; ox = e.clientX; oy = e.clientY; ot = e.timeStamp; idle = 0; if (Math.abs(dx) > .02 && !store.get('gedreht', false)) { store.set('gedreht', true); turned(); } });
+  for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, (e) => { if (t !== 'blur' && e.pointerId !== held) return; if (e.timeStamp - ot > 90) spin = 0; held = null; idle = 0; });
 
   // Steuerung. Touch: Zustand wird bei jedem Ereignis neu aus ALLEN aufliegenden Fingern berechnet.
   // So kann nichts hängen bleiben, wenn iOS ein einzelnes Loslassen verschluckt (z. B. bei Systemgesten).
@@ -171,7 +189,7 @@ function boot() {
     requestAnimationFrame(frame); const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
     if (mode !== 'pause') {
       U.uT.value += dt; rain.u.uT.value += dt;
-      if (mode === 'count') { const a = Math.ceil(count); count -= dt; const b = Math.ceil(count); if (b !== a) { txt('count', b > 0 ? String(b) : 'Go!'); $('count').className = ''; void $('count').offsetWidth; $('count').className = 'on'; snd.blip(b > 0 ? [440] : [880]); if (b <= 0) { mode = 'drive'; setTimeout(() => ($('count').className = ''), 700); setTimeout(() => $('hint').classList.remove('on'), 3500); } } }
+      if (mode === 'count') { const a = Math.ceil(count); count -= dt; const b = Math.ceil(count); if (count < 1) document.body.classList.remove('intro'); if (b !== a) { txt('count', b > 0 ? String(b) : 'Go!'); $('count').classList.remove('on'); void $('count').offsetWidth; $('count').classList.add('on'); snd.blip(b > 0 ? [440] : [880]); if (b <= 0) { mode = 'drive'; setTimeout(() => { if (mode !== 'count') { $('count').classList.remove('on'); document.body.classList.remove('wait'); } }, 700); setTimeout(() => $('hint').classList.remove('on'), 5000); } } }
       if (mode === 'drive') tick(dt); else if (mode === 'garage' || mode === 'count') pose(dt); else if (mode === 'end') { car.v *= Math.exp(-dt * 1.5); car.braking = true; car.drift = 0; car.beta *= Math.exp(-dt * 3); const p = track.at(car.s += car.v * dt); car.phi += (p.a - car.phi) * dt * 4; car.x = p.x + Math.cos(p.a) * car.d; car.z = p.z + Math.sin(p.a) * car.d; world.update(car.s); pose(dt); effects(dt); }
       puffs.update(dt); camera(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
       const live = mode === 'drive' || mode === 'count'; snd.set(mode === 'count' ? .3 + .2 * Math.sin(now / 130) : revs(), car.braking ? .2 : 1, car.drift ? clamp(Math.abs(car.beta) * 1.4, 0, 1) : 0, car.v, wet, live);

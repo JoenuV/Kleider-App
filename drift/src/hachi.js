@@ -103,7 +103,7 @@ export function buildHachi() {
   body.add(patch(dark, basic(0x05070c)));
 
   // Leuchten
-  const red = basic(0xc01f26), core = basic(0xffb04a), amber = basic(0xe2701c), beam = basic(0xfff3b0), clear = basic(0xc9d2e4), chrome = basic(0x8e97ad), deep = basic(0x6d0f18), ink = basic(INK), put = (...a) => body.add(lens(...a));
+  const red = basic(0xc01f26).clone(), core = basic(0xffb04a), amber = basic(0xe2701c), beam = basic(0xfff3b0), clear = basic(0xc9d2e4), chrome = basic(0x8e97ad), deep = basic(0x6d0f18), ink = basic(INK), put = (...a) => body.add(lens(...a));
   for (const x of [-1, 1]) {
     const R = (a, b, ...r) => put(G, x > 0 ? a : -b, x > 0 ? b : -a, ...r);
     R(.33, .85, .59, .765, .006, deep); R(.7, .84, .598, .757, .01, amber); R(.345, .69, .598, .757, .01, red); // Blinker, Rücklicht

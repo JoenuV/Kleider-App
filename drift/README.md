@@ -13,4 +13,4 @@ npm test        # Testfahrer fährt alle Autos, trocken und nass
 npm run build
 ```
 
-Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (Hachi, Kaze und Oni in eigenen Dateien, gemeinsamer Karosserie-Baukasten in `src/shell.js`), Streckenaufbau in `src/track.js`.
+Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (Hachi, Kaze und Oni in eigenen Dateien, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`.

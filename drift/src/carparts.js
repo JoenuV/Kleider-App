@@ -78,7 +78,8 @@ export function patch(quads, mat, uvs) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); return new THREE.Mesh(g, mat);
 }
 export const lens = (w, a, b, y0, y1, off, mat) => { const C = cuts(w.S, a, b); return patch(C.slice(1).map((c, i) => [w.P(C[i], y0, off), w.P(c, y0, off), w.P(c, y1, off), w.P(C[i], y1, off)]), mat); };
-export const basic = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+const basics = new Map(); // gleiche Farbe, gleiches Material: spart Zeichenaufrufe
+export const basic = (color) => { if (!basics.has(color)) basics.set(color, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); return basics.get(color); };
 
 export function paint(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); }
 export const poly = (x, col, ...p) => { x.fillStyle = col; x.beginPath(); for (const q of p) x.lineTo(...q); x.fill(); };

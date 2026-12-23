@@ -19,8 +19,11 @@ const screen = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#33456d', '#1
 const window_ = (driver) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', '#0d1322'); x.fillStyle = '#070a12'; x.beginPath(); x.roundRect(226, 54, 66, 150, 24); x.fill();
   if (driver) { x.fillStyle = '#1d1a22'; x.beginPath(); x.ellipse(200, 82, 25, 31, 0, 0, 7); x.fill(); x.fillStyle = '#c99d82'; x.beginPath(); x.ellipse(188, 91, 14, 20, 0, 0, 7); x.fill(); x.fillStyle = '#8d3038'; x.beginPath(); x.roundRect(160, 114, 86, 90, 24); x.fill(); x.strokeStyle = '#c99d82'; x.lineWidth = 12; x.lineCap = 'round'; x.beginPath(); x.moveTo(166, 146); x.lineTo(112, 140); x.stroke(); }
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(104, 152, 10, 32, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [214, 0], [262, 0], [150, 192], [84, 192]); x.fillStyle = '#080a10'; x.fillRect(292, 0, 13, h); });
-const lampTex = (on) => paint(256, 128, (x, w, h) => { // Rauchglas mit runden Leuchten
-  x.fillStyle = '#0c0a10'; x.fillRect(0, 0, w, h); for (const [cx, r] of [[74, 47], [176, 47]]) { x.fillStyle = on ? '#6e0f18' : '#3d0c13'; x.beginPath(); x.arc(cx, 66, r, 0, 7); x.fill(); x.fillStyle = on ? '#ff2b2b' : '#c01f26'; x.beginPath(); x.arc(cx, 66, r * .8, 0, 7); x.fill(); x.fillStyle = on ? '#fff0b0' : '#ff8f4a'; for (let i = 0; i < 9; i++) { const a = (i / 8) * 6.283, q = i === 8 ? 0 : r * .5; x.beginPath(); x.arc(cx + Math.cos(a) * q, 66 + Math.sin(a) * q, r * .13, 0, 7); x.fill(); } } poly(x, 'rgba(190,205,245,.22)', [0, 0], [256, 0], [256, 20], [0, 34]); });
+const lampTex = (on) => paint(384, 108, (x, w, h) => { // Rauchglas: innen zwei leuchtende Rundlampen, aussen eine dunklere
+  x.fillStyle = '#100c12'; x.fillRect(0, 0, w, h); const disc = (cx, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, 52, r, 0, 7); x.fill(); };
+  disc(300, 41, '#2c1014'); disc(300, 34, on ? '#8a2a18' : '#5a1c14'); disc(300, 18, on ? '#b8431f' : '#7a2a18');
+  for (const cx of [66, 176]) { disc(cx, 48, on ? '#8a1018' : '#4a0d14'); disc(cx, 42, on ? '#ff3a22' : '#d3241f'); disc(cx, 30, on ? '#ff9a3c' : '#f0522c'); disc(cx, 17, on ? '#fff3c4' : '#ffb060'); x.strokeStyle = on ? 'rgba(160,20,20,.55)' : 'rgba(110,10,16,.55)'; x.lineWidth = 3; for (const o of [-20, 0, 20]) { const q = Math.sqrt(40 * 40 - o * o); x.beginPath(); x.moveTo(cx - q, 52 + o); x.lineTo(cx + q, 52 + o); x.moveTo(cx + o, 52 - q); x.lineTo(cx + o, 52 + q); x.stroke(); } }
+  poly(x, 'rgba(190,205,245,.16)', [0, 0], [w, 0], [w, 12], [0, 22]); });
 
 export function buildKaze() {
   const S = shell(SHAPE), { root, body, lines, LEN, skin, flank, dz, roof, side, pane, strip, pill, seam, curveOf, oval, glass, grow, slab, mirror, pipe, put, back, finish, rub } = S;
@@ -30,14 +33,18 @@ export function buildKaze() {
   const WIN = [[-.47, .802], [-.32, .888], [-.14, .982], [.04, 1.046], [.22, 1.076], [.42, 1.072], [.6, 1.026], [.74, .955], [.81, .905], [.79, .876], [.6, .862], [.2, .832], [-.2, .81]];
   const wc = [.2, .94], box = [-.47, .8, 1.28, .28]; for (const x of X2) { glass(grow(WIN, wc, .038, .024), wc, x, .005, rub, box); glass(WIN, wc, x, .009, window_(x > 0), box); }
 
-  // Heck: durchgehendes schwarzes Band, aussen die grossen Leuchten
-  const end = 1.02, lo = (s) => { const a = Math.abs(s); return lerp(.742, .628, ss(.34, .47, a)) + .06 * ss(.9, end, a); }, hi = (s) => .79 - .05 * ss(.88, end, Math.abs(s));
-  strip(true, -end, end, lo, hi, .007, gloss, 60);
-  const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), a0 = .47, a1 = .93;
-  for (const x of X2) strip(true, x * a0, x * a1, (s) => lo(s) + .012, () => .768, .011, tail, 14, (s, f, l, h) => [x > 0 ? 1 - (Math.abs(s) - a0) / (a1 - a0) : (Math.abs(s) - a0) / (a1 - a0), (lerp(l, h, f) - .64) / .128]);
-  for (const x of X2) { pill(true, x, .43, .69, .468, .518, .006, gloss); pill(true, x, .445, .675, .475, .511, .009, deep); } // Rückstrahler
-  strip(true, -.86, .86, (s) => .242 - .004 * Math.abs(s), (s) => .33 - .05 * ss(.5, .86, Math.abs(s)), .006, basic(INNER), 30); // Diffusor
-  strip(true, -.2, .2, () => .355, () => .545, .004, basic(0xb98a10), 8);
+  // Heck: dünnes schwarzes Band, aussen die abgerundeten Leuchten
+  const end = 1.03, rnd = (t) => 1 - Math.sqrt(1 - Math.min(1, Math.max(0, t)) ** 2), lo = (s) => { const a = Math.abs(s); return lerp(.76, .63, ss(.38, .5, a)) + .08 * rnd((a - .9) / (end - .9)); }, hi = (s) => .792 - .05 * ss(.84, end, Math.abs(s));
+  strip(true, -end, end, lo, hi, .007, gloss, 84);
+  const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), a0 = .47, a1 = .95;
+  for (const x of X2) strip(true, x * a0, x * a1, (s) => lo(s) + .012, (s) => Math.min(.772, hi(s) - .012), .011, tail, 16, (s, f, l, h) => [(Math.abs(s) - a0) / (a1 - a0), (lerp(l, h, f) - .64) / .134]);
+  for (const x of X2) { // Rückstrahler: rot, innen das Rückfahrlicht
+    const t0 = .43, t1 = .7, m = (s) => (Math.abs(s) - t0) / (t1 - t0), up = (g) => (s) => .512 - .008 * m(s) + g - .012 * rnd(1 - m(s) / .08), dn = (g) => (s) => .462 + .022 * m(s) ** 2 - g + .012 * rnd(1 - m(s) / .08);
+    strip(true, x * t0, x * t1, dn(.006), up(.006), .006, gloss, 16); strip(true, x * (t0 + .01), x * (t1 - .012), dn(-.003), up(-.003), .01, basic(0xc01d24), 16); strip(true, x * (t0 + .018), x * (t0 + .1), dn(-.008), up(-.008), .013, basic(0x9a93a0), 6); }
+  strip(true, -.88, .88, (s) => .238, (s) => .335 - .1 * ss(.64, .88, Math.abs(s)), .006, basic(INNER), 44); // Diffusor, aussen läuft die Schürze gelb nach unten
+  for (const s of [-.36, -.18, 0, .18]) strip(true, s - .004, s + .004, () => .245, () => .318, .009, basic(0x2d3346), 1);
+  strip(true, -.215, .215, () => .345, () => .56, .004, basic(0xb98a10), 10); strip(true, -.215, .215, () => .538, () => .56, .007, gloss, 10); for (const x of X2) strip(true, x * .205, x * .215, () => .352, () => .55, .007, gloss, 1); // Kennzeichenmulde
+  strip(true, -.009, .009, () => .612, () => .63, .007, gloss, 2); // Schloss
   // Front: Lufteinlass, Bremsluft, Leuchten
   strip(false, -.36, .36, (s) => .2 + .06 * (s / .36) ** 4, (s) => .322 - .035 * (s / .36) ** 2, .006, basic(INNER), 16); strip(false, -.3, .3, () => .255, () => .262, .009, basic(0x39405a), 10);
   for (const x of X2) {
@@ -54,14 +61,15 @@ export function buildKaze() {
   { const S = range(-1.12, 1.12, 26), P = (off, y) => S.map((s) => { const p = skin(Math.abs(s), .2, Math.sign(s) || 1, off); return [p[0], y + .05 * ss(.75, 1.12, Math.abs(s)), p[2]]; }); slab(cf, P(-.12, .125), P(.085, .118), .024, 0x1b1f2a); } // Kohlefaserlippe
   for (const x of X2) { const Z = range(ZF + ARCH + .03, ZR - ARCH - .02, 10); slab(cf, Z.map((z) => flank(z, .2, x, -.1).map((v, k) => (k === 1 ? .118 : v))), Z.map((z) => flank(z, .2, x, .035).map((v, k) => (k === 1 ? .112 : v))), .03, 0x1b1f2a); } // Schweller
   add(body, cf, .008, false, .5);
-  // Heckflügel: Blatt und geschwungene Stützen in einem Zug
-  { const W = [[0, 1.085, 1.87, 2.06], [.3, 1.087, 1.865, 2.062], [.55, 1.095, 1.85, 2.07], [.69, 1.104, 1.82, 2.08], [.76, 1.09, 1.78, 2.085], [.785, 1.04, 1.72, 2.075], [.775, .97, 1.64, 2.05], [.745, .9, 1.54, 2.01], [.705, .845, 1.46, 1.97]], f = [0, 1, 2, 3].map((k) => smooth(W.map((p, i) => [i, p[k]]))), N = range(0, 8, 28);
-    for (const x of X2) for (let i = 0; i < N.length - 1; i++) { const sec = (n) => { const e = .05, tx = f[0](Math.min(8, n + e)) - f[0](Math.max(0, n - e)), ty = f[1](Math.min(8, n + e)) - f[1](Math.max(0, n - e)), l = Math.hypot(tx, ty), nx = -ty / l, ny = tx / l, h = .017 + .008 * ss(3, 6, n), X = f[0](n), Y = f[1](n), a = f[2](n), b = f[3](n), P = (k, z, dy = 0) => [x * (X + nx * h * k), Y + ny * h * k + dy, z]; return [P(0, a), P(1, lerp(a, b, .25)), P(.8, lerp(a, b, .7), .004), P(.2, b, .012), P(-.4, lerp(a, b, .7)), P(-1, lerp(a, b, .25))]; }, A = sec(N[i]), B = sec(N[i + 1]), n2 = (N[i] + N[i + 1]) / 2, o = [x * f[0](n2), f[1](n2), (f[2](n2) + f[3](n2)) / 2]; for (let k = 0; k < 6; k++) d.quad(A[k], B[k], B[(k + 1) % 6], A[(k + 1) % 6], YEL, o); }
+  // Heckflügel: gerades Blatt zwischen zwei hochgezogenen Endplatten, die unten in die Abrisskante auslaufen
+  { const sweep = (W, th, both = X2) => { const M = W.length - 1, f = [0, 1, 2, 3].map((k) => smooth(W.map((p, i) => [i, p[k]]))), N = range(0, M, M * 4); for (const x of both) for (let i = 0; i < N.length - 1; i++) { const sec = (n) => { const e = .05, tx = f[0](Math.min(M, n + e)) - f[0](Math.max(0, n - e)), ty = f[1](Math.min(M, n + e)) - f[1](Math.max(0, n - e)), l = Math.hypot(tx, ty) || 1, nx = -ty / l, ny = tx / l, h = th(n), X = f[0](n), Y = f[1](n), a = f[2](n), b = f[3](n), P = (k, z) => [x * (X + nx * h * k), Y + ny * h * k, z]; return [P(0, a), P(1, lerp(a, b, .25)), P(.8, lerp(a, b, .7)), P(.2, b), P(-.4, lerp(a, b, .7)), P(-1, lerp(a, b, .25))]; }, A = sec(N[i]), B = sec(N[i + 1]), n2 = (N[i] + N[i + 1]) / 2, o = [x * f[0](n2), f[1](n2), (f[2](n2) + f[3](n2)) / 2]; for (let k = 0; k < 6; k++) d.quad(A[k], B[k], B[(k + 1) % 6], A[(k + 1) % 6], YEL, o); if (!i && M > 3) { d.quad(A[0], A[1], A[2], A[3], YEL, o); d.quad(A[0], A[3], A[4], A[5], YEL, o); } } };
+    sweep([[0, 1.07, 1.87, 2.055], [.38, 1.071, 1.865, 2.055], [.76, 1.074, 1.86, 2.055]], () => .017);
+    sweep([[.742, 1.152, 1.975, 2.01], [.752, 1.146, 1.93, 2.045], [.768, 1.11, 1.85, 2.075], [.778, 1.04, 1.76, 2.08], [.772, .965, 1.66, 2.065], [.735, .905, 1.56, 2.04], [.65, .876, 1.58, 2.03], [.5, .862, 1.72, 2.03], [.36, .83, 1.86, 2.025]], (n) => .013 + .017 * ss(0, 1.4, n) + .008 * ss(3, 5, n) - .014 * ss(6, 8, n));
     const S = range(-.78, .78, 20), L = (u, z, h) => { const p = dz(z, u); return [p[0], p[1] + h, p[2]]; }; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], o = [0, .7, 1.95]; d.quad(L(a, 1.86, 0), L(b, 1.86, 0), L(b, 2.03, .038), L(a, 2.03, .038), YEL, o); d.quad(L(a, 2.03, .038), L(b, 2.03, .038), L(b, 2.045, .0), L(a, 2.045, .0), YEL, o); } } // Abrisskante
   // Spiegel
   for (const x of X2) mirror(d, x, [x * .9, .865, -.4], [.115, .062, .13, .07], [x * .74, .815, -.43]);
   add(body, d, .012, false, .7);
-  const ex = new Mesh(); pipe(ex, .43, .235, [[.05, 1.7], [.052, 1.95], [.085, 2.02], [.09, 2.2], [.082, 2.205], [.076, 2.19], [.07, 2.05]], 4, 2.1); add(body, ex, .01, false, .8);
+  const ex = new Mesh(); pipe(ex, .5, .235, [[.05, 1.7], [.052, 1.95], [.085, 2.02], [.09, 2.2], [.082, 2.205], [.076, 2.19], [.07, 2.05]], 4, 2.1); add(body, ex, .01, false, .8);
 
   // Klappscheinwerfer: im Stand versenkt, beim Losfahren oben
   const rr = (w, h, r) => { const s = new THREE.Shape(), a = w / 2, b = h / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b); return new THREE.ShapeGeometry(s, 6); };
@@ -92,8 +100,7 @@ export function buildKaze() {
 
   // Schriften
   const blk = '#10121a';
-  for (const [t, s, w] of [['KAZE', -.29, .19], ['ROTARY', .285, .19]]) { const p = back(s, .685, .016); put(label(t, w, .05, blk, null, 'italic 900 58px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .14, -.12); }
-  { const p = back(0, .69, .014); put(label('風', .075, .075, '#f5bd18', blk, '900 190px sans-serif'), p[0], p[1], p[2], 0, -.12); const q = back(0, .45, .02); put(label('峠 13-B', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'), 0, .45, q[2], 0); }
+  { const p = back(0, .69, .014); put(label('風', .085, .085, '#f5bd18', blk, '900 190px sans-serif'), p[0], p[1], p[2], 0, -.12); const q = back(0, .45, .02); put(label('峠 13-B', .34, .16, '#f2f3f7', '#141822', 'bold 74px sans-serif'), 0, .445, q[2], 0); }
   { const p = skin(0, .402, 1, .02); put(label('峠 13-B', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'), 0, .395, p[2], Math.PI); const q = skin(0, .492, 1, .012); put(label('風', .06, .06, '#f5bd18', blk, '900 190px sans-serif'), 0, .497, q[2] - .004, Math.PI, .5); }
   for (const x of X2) { const p = flank(.08, .63, x, .014); put(label('風', .24, .24, blk, null, '900 220px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'), p[0], p[1], p[2], (x * Math.PI) / 2, -.1); }
   merge(body);
