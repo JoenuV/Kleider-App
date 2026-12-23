@@ -3,10 +3,11 @@ import { Track, HALF_W } from './track.js';
 import { CARS, newCar, step, newRun, score, GATE } from './physics.js';
 import { U } from './shader.js';
 import { buildCar } from './car.js';
+import { BIOMES, PLACES } from './biome.js';
 import { World, sky, BACK } from './world.js';
 import { Duel, rivalSpec, LANE, clock } from './race.js';
 import { Parking, APPROACH, BAY, DEEP } from './shop.js';
-import { Puffs, Ribbon, Skids, Rain, Flame } from './fx.js';
+import { Puffs, Ribbon, Skids, Rain, Air, Flame } from './fx.js';
 import { Overlay } from './overlay.js';
 import { Sound } from './audio.js';
 import { Pixel } from './pixel.js';
@@ -20,7 +21,7 @@ function boot() {
   const gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   gl.outputColorSpace = THREE.LinearSRGBColorSpace;
   gl.setClearColor(0x050a1a); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 900), dome = sky(); scene.add(dome);
-  const world = new World(scene), puffs = new Puffs(scene), skids = new Skids(scene), rain = new Rain(scene), flames = [0, 1].map(() => new Flame(scene)), trails = [0, 1, 2, 3].map(() => new Ribbon(scene)), ink = new Overlay($('ink')), snd = new Sound(); snd.t0 = 0;
+  const world = new World(scene), puffs = new Puffs(scene), skids = new Skids(scene), rain = new Rain(scene), leaves = new Air(scene), flies = new Air(scene, true), flames = [0, 1].map(() => new Flame(scene)), trails = [0, 1, 2, 3].map(() => new Ribbon(scene)), ink = new Overlay($('ink')), snd = new Sound(); snd.t0 = 0;
   const models = CARS.map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
 
   let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = store.get('regen', false), mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
@@ -31,32 +32,41 @@ function boot() {
   let way = null, park = null, panE = 0, lit = 1, stand = []; // lit: Licht am eigenen Auto, geht nach dem Einparken aus
   const SHOW = 33; // Garage: das gewählte Auto steht auf der Strasse vor dem Laden
   function abstellen(list) { stand = list; for (const [i, u, d, turn] of list) { const m = models[i], p = track.at(track.home + u), r = m.root; r.rotation.order = 'YXZ'; r.position.set(p.x + Math.cos(p.a) * d, p.y, p.z + Math.sin(p.a) * d); r.rotation.set(0, turn - p.a, 0); m.body.rotation.set(0, 0, 0); m.wheels.forEach((w) => { w.st.rotation.y = 0; }); m.pop?.(0); m.brake(false); m.lights(0); r.updateMatrixWorld(); } }
-  const want = { vs, wet }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
+  // Landschaft: 'zufall' wechselt unterwegs, sonst eine einzelne; seen = zuletzt angesagte
+  let place = PLACES.includes(store.get('ort')) ? store.get('ort') : 'zufall', seen = '';
+  const want = { vs, wet, place }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
   const beam = headlight(); scene.add(beam);
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
   function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; document.body.classList.toggle('px', px);
     if (px) { // rund 160 Bildpunkte auf der kurzen Seite, hochskaliert wird per CSS
       const dpr = devicePixelRatio || 1, cell = Math.max(1, Math.round((Math.min(w, h) * dpr) / 160)) / dpr, lw = Math.round(w / cell), lh = Math.round(h / cell);
-      gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
+      gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = leaves.u.uS.value = flies.u.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
     }
-    gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
+    gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = leaves.u.uS.value = flies.u.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
   const draw = () => (px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
-    vs = want.vs; wet = want.wet;
-    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race); car = newCar(track, CARS[sel], wet, race ? -LANE : 0); run = newRun(wet); foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beam.visible = race;
+    vs = want.vs; wet = want.wet; place = want.place; seen = '';
+    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race, place); car = newCar(track, CARS[sel], wet, race ? -LANE : 0); run = newRun(wet); foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beam.visible = race;
     if (race) { const o = CARS.map((_, i) => i).filter((i) => i !== sel); foeI = foeSel >= 0 && foeSel !== sel ? foeSel : o[(Math.random() * o.length) | 0]; foe = newCar(track, rivalSpec(CARS[foeI], CARS[sel], .925 + Math.random() * .03), wet, LANE); foeM = models[foeI]; duel = new Duel(car, foe); } U.uWet.value = wet ? 1 : 0; rain.o.visible = wet;
-    U.uFog.value.set(wet ? 0x101a30 : 0x0c1832); if (!same) world.reset(track, inn ? track.home + SHOW : 0); trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; pose(0); hud();
+    if (!same) world.reset(track, inn ? track.home + SHOW : 0); trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; air(99); pose(0); hud();
+  }
+  // Stimmung der Landschaft: Nebelfarbe, Himmel, Blütenblätter und Glühwürmchen
+  const GREY = new THREE.Color(0x101a30), PINK = new THREE.Color(1, .74, .85), LEAF = new THREE.Color(.5, .72, .34), hue = new THREE.Color();
+  function air(dt) {
+    const b = track.biome(car.s + (mode === 'garage' ? 0 : 25)), B = BIOMES[b], k = 1 - Math.exp(-dt * 1.3); hue.fromArray(B.fog); if (wet) hue.lerp(GREY, .4); U.uFog.value.lerp(hue, k); dome.material.color.lerp(hue.fromArray(B.sky), k);
+    leaves.update(dt, b === 'sakura' ? (wet ? .5 : 1) : b === 'bambus' ? .12 : 0, cam.position, b === 'sakura' ? PINK : b === 'bambus' ? LEAF : null); flies.update(dt, wet ? 0 : b === 'reis' ? 1 : b === 'bambus' ? .3 : 0, cam.position);
+    if (mode === 'drive' && place === 'zufall' && !way && car.s > 40 && b !== seen) { seen = b; toast(B.name); }
   }
   function pose(dt) {
     if (mode === 'garage') { car.s = track.home + SHOW; car.d = -1; const p = track.at(car.s); car.x = p.x + Math.cos(p.a) * car.d; car.z = p.z + Math.sin(p.a) * car.d; }
     model = models[sel]; models.forEach((m, i) => (m.root.visible = i === sel || (!!foe && i === foeI) || (stand.some((q) => q[0] === i) && car.s > track.home - 330)));
-    U.uOn.value = lit; popK += ((lit < .5 ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); place(car, model, dt); if (foe) { place(foe, foeM, dt); beam.matrix.copy(foeM.root.matrixWorld); beam.matrixWorldNeedsUpdate = true; }
+    U.uOn.value = lit; popK += ((lit < .5 ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); stellen(car, model, dt); if (foe) { stellen(foe, foeM, dt); beam.matrix.copy(foeM.root.matrixWorld); beam.matrixWorldNeedsUpdate = true; }
     const p = track.at(car.s), g = (track.at(car.s + 2).y - p.y) / 2, h = car.phi + car.beta;
     U.uCar.value.set(car.x, p.y, car.z); U.uF.value.set(Math.sin(h), g, -Math.cos(h)); U.uR.value.set(Math.cos(h), 0, Math.sin(h)); U.uBrake.value += ((car.braking ? 1 : 0) - U.uBrake.value) * .3;
   }
-  function place(c, m, dt) { // ein Auto auf die Strasse stellen
+  function stellen(c, m, dt) { // ein Auto auf die Strasse stellen
     const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = c.phi + c.beta, r = m.root;
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)), -h, 0);
     m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012, -.1, .1); m.body.rotation.x = (c.braking ? -.025 : .008) + launch * .035; if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
@@ -230,14 +240,16 @@ function boot() {
   let tip = '';
   function options() {
     const on = (id, v) => $(id).setAttribute('aria-pressed', v), off = store.get('stumm', false), r = foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random';
-    on('solo', !want.vs); on('race', want.vs); on('dry', !want.wet); on('wet', want.wet); on('smooth', !px); on('pixel', px); on('loud', !off); on('mute', off); txt('rival', r); $('rival').disabled = !want.vs; snd.mute(!off);
-    store.set('rennen', want.vs); store.set('gegner', foeSel); store.set('regen', want.wet); store.set('pixel', px);
-    txt('sum', [want.vs ? 'Race vs ' + r : 'Drift run', want.wet ? 'Rain' : 'Clear', ...(px ? ['Pixel art'] : []), ...(off ? ['Sound off'] : [])].join(' / '));
-    txt('tip', tip || (mode !== 'garage' && (want.vs !== vs || want.wet !== wet) ? 'Mode and weather change with your next start.' : ''));
+    on('solo', !want.vs); on('race', want.vs); on('dry', !want.wet); on('wet', want.wet); on('smooth', !px); on('pixel', px); on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); $('rival').disabled = !want.vs; snd.mute(!off);
+    store.set('rennen', want.vs); store.set('gegner', foeSel); store.set('regen', want.wet); store.set('pixel', px); store.set('ort', want.place);
+    txt('sum', [want.vs ? 'Race vs ' + r : 'Drift run', want.wet ? 'Rain' : 'Clear', ...(want.place === 'zufall' ? [] : [ortName()]), ...(px ? ['Pixel art'] : []), ...(off ? ['Sound off'] : [])].join(' / '));
+    txt('tip', tip || (mode !== 'garage' && later() ? 'Your changes start with the next run.' : ''));
   }
+  const later = () => want.vs !== vs || want.wet !== wet || want.place !== place, ortName = () => (want.place === 'zufall' ? 'Random' : BIOMES[want.place].name);
   const TIPS = { solo: 'Drift for points and reach the time gates. When time is up, drive on to the garage.', race: 'One against one down the pass. The finish is in the city.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25 and 2 s more per gate.' };
-  const change = (id, f) => { $(id).onclick = () => { snd.start(); f(); tip = TIPS[id] || ''; if (mode === 'garage') garage(); else { if (tip && (want.vs !== vs || want.wet !== wet)) tip += ' From your next start.'; options(); } snd.blip([520], .08); }; };
+  const change = (id, f) => { $(id).onclick = () => { snd.start(); f(); tip = id === 'place' ? (want.place === 'zufall' ? 'The landscape changes at random while you drive.' : BIOMES[want.place].tip) : TIPS[id] || ''; if (mode === 'garage') garage(); else { if (tip && later()) tip += ' From your next start.'; options(); } snd.blip([520], .08); }; };
   change('solo', () => { want.vs = false; }); change('race', () => { want.vs = true; }); change('dry', () => { want.wet = false; }); change('wet', () => { want.wet = true; });
+  change('place', () => { want.place = PLACES[(PLACES.indexOf(want.place) + 1) % PLACES.length]; });
   change('rival', () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); });
   const look = (v) => { px = v; resize(); draw(); }; change('smooth', () => look(false)); change('pixel', () => look(true));
   change('loud', () => store.set('stumm', false)); change('mute', () => store.set('stumm', true));
@@ -296,14 +308,14 @@ function boot() {
       U.uT.value += dt; rain.u.uT.value += dt;
       if (mode === 'count') { const a = Math.ceil(count); count -= dt; const b = Math.ceil(count); if (count < 1) document.body.classList.remove('intro'); if (b !== a) { beat(Math.max(0, b)); if (b <= 0) { mode = 'drive'; launch = 1; bang(1.6); if (!ink.calm) { shake = 1; cam.fov += 20; } setTimeout(() => mode === 'drive' && ink.shout(['BU', 'O', 'O'], W() * .5, Hh() * .27, near(.24), -.12, .9), 620); setTimeout(() => { if (mode !== 'count') { $('count').classList.remove('on'); $('fx').classList.remove('on'); document.body.classList.remove('wait'); } }, 900); setTimeout(() => $('hint').classList.remove('on'), 5000); } } }
       if (mode === 'drive') tick(dt); else if (mode === 'garage' || mode === 'count') pose(dt); else if (mode === 'end' && duel) { acc = Math.min(acc + dt, .1); while (acc >= 1 / 120) { acc -= 1 / 120; duel.step(1 / 120); } world.update(car.s, 1, BACK); pose(dt); effects(dt); foeFx(dt); } else if (mode === 'end') { park.step(dt); world.update(car.s, 1, BACK); pose(dt); effects(dt); if (park.done) { if (document.body.dataset.mode === 'arrive') finish(); lights(dt); } }
-      burnout(dt); exhaust(dt); puffs.update(dt); camera(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
+      burnout(dt); exhaust(dt); puffs.update(dt); camera(dt); air(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
       const live = mode === 'drive' || mode === 'count' || (mode === 'end' && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count, rv = mode === 'count' ? revving() : Math.max(revs(), launch * .95); snd.set(mode === 'count' ? rv * 1.35 : rv, mode === 'count' ? 1 + 5.5 * rv : car.braking ? .2 : 1 + launch, Math.max(burn * .45, launch * .7, car.drift ? clamp(Math.abs(car.beta) * 1.4, 0, 1) : 0), car.v, wet, live); { const q = foe && mode !== 'end' ? clamp(1 - Math.abs(car.s - foe.s) / 60, 0, 1) : 0; snd.foe(mode === 'count' ? revving() * .9 : foe ? .35 + (foe.v / foe.spec.top * 4 % 1) * .6 : 0, mode === 'count' && foe ? .45 : q * q, foe ? foe.v - car.v : 0); }
       ink.draw(dt, mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : 0, W() / 2, Hh() * .36);
       draw();
       frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { snd.set(.1, 0, 0, 0, false, false); snd.foe(0, 0, 0); }
   }
-  const api = { bot: null, get state() { return { mode, car, run, foe, duel, track, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, get state() { return { mode, car, run, foe, duel, track, world, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse

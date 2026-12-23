@@ -15,4 +15,6 @@ npm run build
 
 Zwei Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht es weiter in die Stadt bis zum Parkplatz neben dem Laden, `src/shop.js`) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
 
+Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
+
 Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.

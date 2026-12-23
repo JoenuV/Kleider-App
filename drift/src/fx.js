@@ -58,6 +58,18 @@ export class Rain {
   }
 }
 
+// Was durch die Luft schwebt: Blütenblätter, Bambusblätter, Glühwürmchen. a = Menge 0..1
+export class Air {
+  constructor(scene, fly = false, n = fly ? 90 : 240) {
+    this.a = 0; this.u = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uA: { value: 0 }, uS: { value: 500 }, uCol: { value: new THREE.Color(1, .74, .85) } }; const p = new Float32Array(n * 3), e = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([Math.random(), Math.random(), Math.random()], i * 3); e[i] = i / n; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+    this.o = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, blending: fly ? THREE.AdditiveBlending : THREE.NormalBlending,
+      vertexShader: `attribute float e;uniform float uT,uA,uS;uniform vec3 uC;varying float v,w;void main(){vec3 B=vec3(${fly ? '40.,5.,40.' : '30.,11.,30.'});vec3 p=position*B;float k=position.x*40.+e*9.;` + (fly ? 'p+=vec3(sin(uT*.6+k),sin(uT*.9+k*2.)*.4,cos(uT*.5+k));w=smoothstep(.1,.9,sin(uT*1.7+k*3.));vec3 O=uC-vec3(0.,1.4,0.);' : 'p.y-=uT*(.9+e*.6);p.x+=uT*.7+sin(uT*1.3+k)*.6;p.z+=cos(uT*1.1+k)*.5;w=k+uT*(2.+e*2.);vec3 O=uC;') + `p=mod(p-O,B)-B*.5+O;vec4 q=viewMatrix*vec4(p,1.);v=step(e,uA)*smoothstep(2.,4.5,-q.z);gl_Position=projectionMatrix*q;gl_PointSize=v*uS*${fly ? '.34' : '.15'}/max(1.,-q.z);}`,
+      fragmentShader: 'uniform vec3 uCol;varying float v,w;void main(){vec2 p=gl_PointCoord-.5;' + (fly ? 'float d=length(p);float g=smoothstep(.5,.0,d);gl_FragColor=vec4(vec3(.75,1.,.35)*g*g*w+vec3(1.,1.,.8)*step(d,.09)*w,g);}' : 'float c=cos(w),s=sin(w);p=vec2(c*p.x-s*p.y,(s*p.x+c*p.y)*(1.6+sin(w*1.7)*.7));float d=length(p);if(d>.46)discard;gl_FragColor=vec4(d>.36?uCol*.35:uCol,1.);}') })); this.o.frustumCulled = false; this.o.renderOrder = 6; this.o.visible = false; scene.add(this.o);
+  }
+  update(dt, want, pos, col) { this.a += (want - this.a) * (1 - Math.exp(-dt * 1.4)); this.u.uA.value = this.a; this.u.uT.value += dt; this.u.uC.value.copy(pos); if (col) this.u.uCol.value.lerp(col, 1 - Math.exp(-dt * 3)); this.o.visible = this.a > .01; }
+}
+
 export class Flame { // Stichflamme aus dem Auspuff: gezackte Hüllen von Dunkelrot bis Weiss, 24 Bilder pro Sekunde
   constructor(scene) {
     this.t = 0; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.N = 14; this.R = [[0, .45], [.08, .8], [.2, 1], [.36, .95], [.52, .8], [.7, .55], [1, .16]];

@@ -1,3 +1,5 @@
+import { rng } from './rng.js';
+import { ZONE, zones, profile } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
@@ -5,18 +7,11 @@ export const HALF_W = 6; // halbe Strassenbreite
 export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
 const MAX_A = 1.3; // Heading bleibt begrenzt, damit sich die Strecke nie kreuzt
 
-export function rng(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { rng };
 
 export class Track {
-  constructor(seed, race = false) {
-    this.r = rng(seed);
+  constructor(seed, race = false, place = 'berg') {
+    this.r = rng(seed); this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : []); this.mixed = place === 'zufall';
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
@@ -24,13 +19,17 @@ export class Track {
     this.straight(130);
     if (race) this.town(); else this.ensure(400);
   }
+  // Landschaft und Geländequerschnitt bei Meter s
+  biome(s) { const z = Math.floor(s / ZONE); return s >= this.city ? 'stadt' : this.zone(z > 0 && this.city - z * ZONE < 120 ? z - 1 : z); } // kein Wechsel mehr kurz vor der Stadt
+  profile(s) { return profile((q) => this.biome(q), s, this.city); }
   get length() { return (this.nodes.length - 1) * STEP; }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
     const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120);
-    const grade = (-0.055 - 0.025 * Math.sin(s / 170)) * flat;
+    const want = (-0.055 - 0.025 * Math.sin(s / 170)) * flat * this.profile(s).g, o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
+    const grade = Math.min(last + 0.003, Math.max(last - 0.003, want)); // das Gefälle ändert sich immer weich
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
   }
   straight(len) { for (let i = 0; i < len / STEP; i++) this.push(0); }

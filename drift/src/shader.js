@@ -43,7 +43,25 @@ export const roadMat = () => mat(`
   if(vC.g>2.5)c=mix(c,vec3(.74,.76,.8)*wear,step(.5,fract(d*.8))*step(abs(d),5.2));
   else if(vC.g>1.5)c=mix(vec3(.03,.035,.05),vec3(.95,.94,.9),mod(floor(d)+floor(s),2.));
   float q=mod(s,20.)-10.; c+=(c*2.+.03)*vec3(1.,.82,.5)*band(exp(-q*q/34.-sq(abs(d)-4.6)/9.));}
+ if(vC.r>1.5){ // Kirschblüten auf der Strasse, am Rand dichter
+  float D=distance(vP,uCam),dn=mix(.08,.75,smoothstep(2.,5.9,abs(d)))*(.35+.9*vn(vec2(d*.7,s*.22))); vec2 g=vec2(d,s)*4.6,id=floor(g),f=fract(g)-.5-(vec2(h1(id+7.),h1(id+3.))-.5)*.5; float a=h1(id)*6.3;
+  f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); float k=step(h1(id+1.),dn)*smoothstep(.3,.22,length(f*vec2(1.,1.7))); c=mix(c,vec3(.8,.5,.64)*(.75+.4*h1(id+5.)),mix(k,dn*.32,smoothstep(14.,40.,D)));}
  gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+// Reisfeld: Wasser spiegelt Himmel und Mond, dazwischen Dämme; uv = quer, Strecke in Metern
+export const riceMat = () => mat(`
+ float a=abs(vU.x)-7.4,s=vU.y; vec3 V=vP-uCam; float D=length(V),fr=pow(1.-abs(V.y)/D,2.5),n=vn(vec2(vU.x*1.3,s*1.3+uT*.5)),m=vn(vec2(vU.x*.35+uT*.12,s*.35));
+ vec3 c=mix(vec3(.03,.07,.16),vec3(.27,.42,.74),fr*(.72+.28*step(.45,m))); c+=vec3(.10,.14,.2)*step(.74,n)*smoothstep(50.,10.,D);
+ float q=max(dot(normalize(V.xz),vec2(.441,-.897)),0.); c+=vec3(.95,.92,.72)*exp(-(1.-q)*2600.)*step(.42,vn(vec2(vU.x*2.,s*2.+uT)))*.9;
+ float row=abs(fract(a/1.15)-.5),col=abs(fract(s*2.5)-.5),g=smoothstep(.24,.12,row)*smoothstep(.42,.2,col); c=mix(c,vec3(.17,.27,.10),mix(g,.3,smoothstep(14.,34.,D))*(h1(floor(vec2((a-5.4)/12.,(s+15.)/30.)))<.5?.18:.95)*step(5.4,a));
+ vec2 st=floor(vec2(vU.x,s)*1.4); c+=vec3(.8,.85,1.)*step(.988,h1(st))*step(.35,sin(uT*2.+h1(st+4.)*40.))*smoothstep(.3,.1,length(fract(vec2(vU.x,s)*1.4)-.5))*smoothstep(45.,20.,D);
+ float w=.02+D*.004,dk=min(abs(mod(s+15.,30.)-15.),abs(mod(a+.6,12.)-.6)); dk=smoothstep(.55+w,.5,dk); c=mix(c,mix(vec3(.035,.075,.05),vec3(.08,.14,.08),n),dk);
+ gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+// Bambuszaun: senkrechte Rohre, drei Querstangen; uv = Höhe, Strecke
+export const fenceMat = () => mat(`
+ float h=vU.x,s=vU.y,D=distance(vP,uCam),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D); vec3 c=mix(vec3(.30,.34,.15),vec3(.44,.40,.21),h1(vec2(k,3.)));
+ c*=mix(.62,.25+.85*sqrt(max(0.,1.-4.*q*q)),f); float o=fract(h*1.3+h1(vec2(k,9.))); c*=1.-.5*f*smoothstep(.05,.02,abs(o-.5));
+ float b=min(min(abs(h-.28),abs(h-.82)),abs(h-1.3)); c=mix(c,vec3(.03,.035,.03),smoothstep(.085,.075,b)); c=mix(c,vec3(.55,.50,.27)*(.8+.3*step(.0,q)),smoothstep(.058,.05,b));
+ c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`);
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
 export const cityMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5);
@@ -58,7 +76,7 @@ export const solidMat = () => mat(`
  float b=.5+.28*step(-.05,l)+.27*step(.5,l); float n=vn(vP.xz*2.+vP.y*3.);
  gl_FragColor=vec4(fog(lit(vC*b,vP,n),vP),1.);`);
 export const groundMat = () => mat(`
- float n=vn(vP.xz*1.7),m=vn(vP.xz*.4); vec3 c=mix(vec3(.02,.05,.055),vec3(.05,.105,.085),m); c*=mix(1.,.4,step(.6,n));
+ float n=vn(vP.xz*1.7),m=vn(vP.xz*.4); vec3 c=mix(vec3(.02,.05,.055),vec3(.05,.105,.085),m)*vC; c*=mix(1.,.4,step(.6,n));
  gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
 export const spriteMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; gl_FragColor=vec4(fog(lit(t.rgb*vC,vP,.5),vP),1.);`,

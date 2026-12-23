@@ -6,6 +6,7 @@ import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
+import { BIOMES, PLACES, ZONE } from '../src/biome.js';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -84,4 +85,17 @@ test('Einparken: das Auto berührt weder Laden noch Nachbarhaus', () => {
   const t = Track.street(), c = newCar(t, CARS[0], false); c.s = t.home - 60; c.v = 25; const p = new Parking(c);
   for (let n = 0; !p.done && n < 1800; n++) { p.step(1 / 60); const a = c.phi - t.at(c.s).a; for (const f of [-2.15, 0, 2.05]) for (const r of [-.86, .86]) { const u = c.s - t.home + Math.cos(a) * f - Math.sin(a) * r, d = c.d + Math.sin(a) * f + Math.cos(a) * r; assert.ok(d < FRONT - .3 || (d < 16 && u > BAY - 2.2 && u < BAY + 2.2), `Ecke ${u} ${d}`); } }
   assert.ok(p.done);
+});
+test('Landschaften: Zufall wechselt durch alle fünf, einzeln bleibt fest, die Kurven sind überall dieselben', () => {
+  const all = Object.keys(BIOMES), starts = new Set();
+  for (let s = 0; s < 60; s++) {
+    const t = new Track(s, false, 'zufall'), b = Array.from({ length: 20 }, (_, i) => t.biome(i * ZONE + 1)); starts.add(b[0]); t.ensure(3000);
+    for (let i = 1; i < 20; i++) assert.notEqual(b[i], b[i - 1]);
+    for (let i = 0; i < 20; i += 5) assert.equal(new Set(b.slice(i, i + 5)).size, 5);
+    const one = all[s % 5], o = new Track(s, false, one); o.ensure(3000); for (let m = -300; m < 9000; m += 60) assert.equal(o.biome(m), one);
+    for (let i = 0; i < 1400; i++) assert.ok(Math.abs(t.nodes[i].x - o.nodes[i].x) < 1e-9 && Math.abs(t.nodes[i].z - o.nodes[i].z) < 1e-9);
+    const r = new Track(s, true, 'zufall'); for (let m = 0; m < r.city; m += 60) assert.notEqual(r.biome(m), 'stadt'); assert.equal(r.biome(r.finish), 'stadt');
+    t.goHome(1800); for (const k of [t, r]) { let p = k.profile(2), y = k.nodes[1].y; for (let m = 4; m < (k.city + 200); m += 2) { const q = k.profile(m), g = k.nodes[m / 2].y - k.nodes[m / 2 - 1].y; for (const e of ['w', 'r1', 'l1', 'r2', 'l2']) assert.ok(Math.abs(q[e] - p[e]) < 1.6, `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, `Knick bei ${m}: ${y} ${g}`); p = q; y = g; } }
+  }
+  assert.equal(starts.size, 5); assert.equal(PLACES.length, 6);
 });

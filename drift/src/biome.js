@@ -1,0 +1,27 @@
+import { rng } from './rng.js';
+
+// Landschaften entlang der Strecke. Alle ZONE Meter kommt im Zufallsmodus eine andere, die Kurven bleiben davon unberührt.
+export const ZONE = 600;
+// Querschnitt in Metern über der Fahrbahn: w Mauer rechts, r1/r2 Gelände rechts bei +8/+28, l1/l2 links bei -9/-28; g Gefälle; hard: ab der Grenze voll flach, der Übergang liegt beim Nachbarn
+export const BIOMES = {
+  berg: { name: 'Mountain', tip: 'Only the mountain pass.', w: 2.6, r1: 7, r2: 24, l1: -7, l2: -20, g: 1, fog: [.047, .094, .196], sky: [1, 1, 1] },
+  sakura: { name: 'Cherry blossoms', tip: 'Only the cherry blossom forest.', w: 1.1, r1: 2.8, r2: 9, l1: -1.6, l2: -6, g: .8, fog: [.13, .09, .22], sky: [1.18, .93, 1.12] },
+  bambus: { name: 'Bamboo', tip: 'Only the bamboo forest.', w: 0, r1: .6, r2: 3.5, l1: -.3, l2: -1.5, g: .6, fog: [.035, .13, .13], sky: [.85, 1.12, 1] },
+  reis: { name: 'Rice fields', tip: 'Only the rice fields.', w: 0, r1: -.7, r2: -.7, l1: -.7, l2: -.7, g: .12, hard: true, fog: [.06, .125, .27], sky: [1.05, 1.08, 1.15] },
+  stadt: { name: 'City', tip: 'Only the city.', w: 0, r1: .1, r2: .1, l1: -.1, l2: -.1, g: .3, hard: true, fog: [.05, .085, .19], sky: [1, 1, 1] },
+};
+export const PLACES = ['zufall', ...Object.keys(BIOMES)];
+// Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. ohne: im Rennen kommt die Stadt erst am Schluss
+export function zones(seed, place = 'berg', ohne = []) {
+  if (BIOMES[place]) return () => place;
+  const r = rng(seed ^ 0x5eed), all = Object.keys(BIOMES).filter((b) => !ohne.includes(b)), list = [];
+  return (n) => { n = Math.max(0, n); while (list.length <= n) { const bag = [...all]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === list[list.length - 1]) bag.push(bag.shift()); list.push(...bag); } return list[n]; };
+}
+const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];
+// Querschnitt bei Meter s; at(s) liefert die Landschaft, city den Beginn der Stadt am Schluss
+export function profile(at, s, city = Infinity) {
+  const me = at(s), P = BIOMES[me], lo = Math.floor(s / ZONE) * ZONE, hi = lo + ZONE, o = { ...P };
+  if (P.hard) return o;
+  for (const [n, d] of [[at(lo - 1), s - lo], ...(hi < city ? [[at(hi), hi - s]] : []), ['stadt', city - s]]) { if (n === me || s < 0) continue; const Q = BIOMES[n], len = Q.hard ? 90 : 45, u = Math.max(0, 1 - d / len), k = u * u * (3 - 2 * u) * (Q.hard ? 1 : .5); if (k) for (const e of KEYS) o[e] += (Q[e] - o[e]) * k; }
+  return o;
+}
