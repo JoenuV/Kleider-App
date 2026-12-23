@@ -104,12 +104,12 @@ function boot() {
     snd.start(); setup((Math.random() * 1e9) | 0); mode = 'count'; document.body.dataset.mode = 'drive'; count = 3; txt('count', '3'); $('count').className = 'on'; snd.blip([440]); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
   }
   function finish() {
-    mode = 'end'; document.body.dataset.mode = 'end'; const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: car.s }; store.set('best', all); }
+    mode = 'end'; document.body.dataset.mode = 'end'; release(); const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: car.s }; store.set('best', all); }
     txt('endt', rec ? 'New best' : 'Out of time'); txt('ends', num(run.score));
     const rows = [['Distance', (car.s / 1000).toFixed(2) + ' km'], ['Best chain', num(run.bestChain)], ['Top speed', Math.round(run.top * 3.6) + ' km/h'], [rec ? 'Car' : 'Best', rec ? CARS[sel].name : num(b.score)]];
     $('endl').innerHTML = rows.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join(''); snd.blip(rec ? [660, 880, 1100, 1320] : [440, 330, 220]);
   }
-  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
+  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
   $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1); $('dry').onclick = () => { wet = false; garage(); }; $('wet').onclick = () => { wet = true; snd.start(); garage(); };
   $('go').onclick = $('again').onclick = $('restart').onclick = go; $('home').onclick = $('quit').onclick = garage; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
   const muted = () => { snd.mute(!store.get('stumm', false)); $('mute').setAttribute('aria-pressed', store.get('stumm', false)); $('mute').setAttribute('aria-label', store.get('stumm', false) ? 'Turn sound on' : 'Turn sound off'); };
@@ -118,15 +118,26 @@ function boot() {
   // Garage: Auto per Wisch wechseln
   let sx = null; $('gl').addEventListener('pointerdown', (e) => (sx = e.clientX)); addEventListener('pointerup', (e) => { if (sx !== null && mode === 'garage' && Math.abs(e.clientX - sx) > 50) pick(e.clientX < sx ? 1 : -1); sx = null; });
 
-  // Steuerung: Lenkfläche analog, Tasten als Pointer mit Capture
-  let padId = null; const pad = $('pad'), knob = $('knob');
-  const setPad = (e) => { const b = pad.getBoundingClientRect(), u = clamp((e.clientX - b.left - b.width / 2) / (b.width * .4), -1, 1); input.steer = Math.sign(u) * Math.pow(Math.abs(u), 1.25); knob.style.transform = `translateX(${u * b.width * .36}px)`; };
-  const padUp = () => { padId = null; input.steer = 0; knob.style.transform = ''; };
-  pad.addEventListener('pointerdown', (e) => { if (padId !== null) return; padId = e.pointerId; try { pad.setPointerCapture(padId); } catch { /* egal */ } setPad(e); });
-  pad.addEventListener('pointermove', (e) => e.pointerId === padId && setPad(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, (e) => e.pointerId === padId && padUp());
-  const hold = (id, k) => { const b = $(id), off = () => { input[k] = false; b.classList.remove('down'); }; b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* egal */ } input[k] = true; b.classList.add('down'); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, off); return off; };
-  const offs = [hold('drift', 'drift'), hold('brake', 'brake')]; const release = () => { padUp(); offs.forEach((f) => f()); keys.clear(); };
-  addEventListener('blur', () => { release(); });
+  // Steuerung. Touch: Zustand wird bei jedem Ereignis neu aus ALLEN aufliegenden Fingern berechnet.
+  // So kann nichts hängen bleiben, wenn iOS ein einzelnes Loslassen verschluckt (z. B. bei Systemgesten).
+  const pad = $('pad'), knob = $('knob'), btn = { drift: $('drift'), brake: $('brake') };
+  const steerTo = (x) => { let u = 0; if (x !== null) { const b = pad.getBoundingClientRect(); if (b.width) u = clamp((x - b.left - b.width / 2) / (b.width * .4), -1, 1); } input.steer = Math.sign(u) * Math.pow(Math.abs(u), 1.25); knob.style.transform = u ? `translateX(${u * pad.clientWidth * .36}px)` : ''; };
+  const press = (k, on) => { input[k] = on; btn[k].classList.toggle('down', on); };
+  const release = () => { steerTo(null); press('drift', false); press('brake', false); keys.clear(); };
+  const touches = (e) => {
+    let x = null, drift = false, brake = false;
+    for (const t of e.touches) { if (pad.contains(t.target)) x = t.clientX; else if (btn.drift.contains(t.target)) drift = true; else if (btn.brake.contains(t.target)) brake = true; }
+    steerTo(x); press('drift', drift); press('brake', brake);
+    if (e.cancelable && e.type === 'touchstart' && e.target.closest?.('.ctl')) e.preventDefault(); // keine Zurück-Geste, keine Lupe
+  };
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(t, touches, { passive: false, capture: true });
+  addEventListener('pointercancel', release, true);
+  // Maus
+  let grab = null; const mouse = (e) => e.pointerType !== 'touch';
+  addEventListener('pointerdown', (e) => { if (!mouse(e)) return; if (pad.contains(e.target)) { grab = 'pad'; steerTo(e.clientX); } else for (const k in btn) if (btn[k].contains(e.target)) { grab = k; press(k, true); } });
+  addEventListener('pointermove', (e) => { if (mouse(e) && grab === 'pad') { if (e.buttons) steerTo(e.clientX); else { grab = null; steerTo(null); } } });
+  addEventListener('pointerup', (e) => { if (!mouse(e) || !grab) return; if (grab === 'pad') steerTo(null); else press(grab, false); grab = null; });
+  for (const t of ['blur', 'pagehide', 'resize']) addEventListener(t, release);
   for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault()); document.addEventListener('touchmove', (e) => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => {
     const drive = mode === 'drive' || mode === 'count';
