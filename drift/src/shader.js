@@ -22,7 +22,7 @@ vec3 lit(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*(uWet>.5?.0082:.0058),1.6)));}
 `;
 const vs = `attribute vec3 color; varying vec3 vP,vC,vN; varying vec2 vU;
-void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}`;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
 const mat = (frag, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: vs, side: o.side ?? THREE.DoubleSide,
   fragmentShader: `precision highp float;${common} varying vec3 vC,vN; varying vec2 vU; ${o.head || ''} void main(){${frag}}` });
 

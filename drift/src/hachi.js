@@ -142,9 +142,9 @@ export function buildHachi() {
   // Schriften
   const deck = (txt, w, h, u, font, box) => { const q = label(txt, w, h, '#151925', box, font), a = topP(1.83, u), b = topP(1.93, u); q.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .006, 1.88 + .004); q.rotation.x = -Math.atan2(.1, a[1] - b[1]); body.add(q); };
   deck('TWIN CAM 16', .36, .05, -.6, 'italic 900 34px Arial,sans-serif'); deck('HACHI', .22, .058, .68, '900 58px Arial,sans-serif', '#c9cedb');
-  const tag = label('HACHI', .17, .036, '#d9deea', null, '700 40px Arial,sans-serif'); tag.position.set(0, .757, 2.052); body.add(tag);
+  const tag = label('AE86', .17, .036, '#d9deea', null, '700 40px Arial,sans-serif'); tag.position.set(0, .757, 2.052); body.add(tag);
   const plate = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); plate.position.set(0, .652, 2.064); body.add(plate);
-  const nose = label('HACHI', .17, .045, '#f0f2f8', '#a3141f', '900 54px Arial,sans-serif'); nose.rotation.y = Math.PI; nose.position.set(0, .515, -2.122); body.add(nose);
+  const nose = label('AE86', .17, .045, '#f0f2f8', '#a3141f', '900 54px Arial,sans-serif'); nose.rotation.y = Math.PI; nose.position.set(0, .515, -2.122); body.add(nose);
   const fp = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); fp.rotation.y = Math.PI; fp.position.set(0, .38, -2.133); body.add(fp);
   for (const x of [-1, 1]) { const q = label('夜走り', .6, .18, '#10131c', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'); q.position.set(x * .814, .69, -.1); q.rotation.y = (x * Math.PI) / 2; q.rotation.order = 'YXZ'; q.rotation.x = -.06; body.add(q); }
 
