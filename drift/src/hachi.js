@@ -91,19 +91,22 @@ export function buildHachi() {
   const d = new Mesh();
   for (const x of [-1, 1]) {
     d.box(.08, .03, .05, x * .775, .925, -.4, TRIM); d.box(.17, .115, .075, x * .865, .965, -.41, TRIM, .86); d.box(.13, .08, .012, x * .865, .962, -.368, 0x5b6c94, .9); // Spiegel
-    // Klappscheinwerfer: hinten flach auslaufend, Deckel in Wagenfarbe
-    const w = .165, cx = x * .5, zf = -1.965, zb = -1.66, yf = top(zf) + .015, hb = top(zb) + .05, hf = .865, P = (s, y, z) => [cx + s * w, y, z], o = [cx, .7, -1.84];
-    for (const s of [-1, 1]) d.quad(P(s, yf, zf), P(s, hf, zf), P(s, hb, zb), P(s, yf, zb), TRIM, o);
-    d.quad(P(-1, yf, zf), P(1, yf, zf), P(1, hf, zf), P(-1, hf, zf), TRIM, o); d.quad(P(-1.04, hf + .004, zf + .03), P(1.04, hf + .004, zf + .03), P(1.04, hb + .006, zb), P(-1.04, hb + .006, zb), WHITE, o); d.quad(P(-1.06, hf, zf - .035), P(1.06, hf, zf - .035), P(1.04, hf + .004, zf + .03), P(-1.04, hf + .004, zf + .03), TRIM, o); d.quad(P(-1.06, hf, zf - .035), P(1.06, hf, zf - .035), P(1, hf - .03, zf), P(-1, hf - .03, zf), TRIM, [cx, 1.2, zf]);
   }
   add(body, d, .012, true);
+  // Klappscheinwerfer: hinten flach auslaufend, Deckel in Wagenfarbe; drehen hinten um die Achse, zu sind sie bündig mit der Haube
+  const ZB = -1.66, pods = [-1, 1].map((x) => {
+    const g = new THREE.Group(), m = new Mesh(), Y = top(ZB) + .02, w = .165, zf = -.305, yf = top(-1.965) + .015 - Y, hb = .03, hf = .865 - Y, P = (s, y, z) => [s * w, y, z], o = [0, .7 - Y, -.18]; g.position.set(x * .5, Y, ZB);
+    for (const s of [-1, 1]) m.quad(P(s, yf, zf), P(s, hf, zf), P(s, hb, 0), P(s, yf, 0), TRIM, o);
+    m.quad(P(-1, yf, zf), P(1, yf, zf), P(1, hf, zf), P(-1, hf, zf), TRIM, o); m.quad(P(-1.04, hf + .004, zf + .03), P(1.04, hf + .004, zf + .03), P(1.04, hb + .006, 0), P(-1.04, hb + .006, 0), WHITE, o); m.quad(P(-1.06, hf, zf - .035), P(1.06, hf, zf - .035), P(1.04, hf + .004, zf + .03), P(-1.04, hf + .004, zf + .03), TRIM, o); m.quad(P(-1.06, hf, zf - .035), P(1.06, hf, zf - .035), P(1, hf - .03, zf), P(-1, hf - .03, zf), TRIM, [0, 1.2 - Y, zf]);
+    add(g, m, .012, true); for (const [W, H, z, c] of [[.27, .135, -.309, 0x8e97ad], [.235, .105, -.313, 0xfff3b0]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(W, H), basic(c)); q.rotation.y = Math.PI; q.position.set(0, .772 - Y, z); g.add(q); }
+    body.add(g); return g; });
   const pipe = new Mesh(); // Auspuff und Abschlepphaken
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28319, b = ((i + 1) / 12) * 6.28319, P = (t, r, z) => [-.33 + Math.cos(t) * r, .205 + Math.sin(t) * r, z]; pipe.quad(P(a, .042, 1.75), P(b, .042, 1.75), P(b, .046, 2.17), P(a, .046, 2.17), 0x9aa1b3, [-.33, .205, 1.95]); dark.push([P(a, .038, 2.168), P(b, .038, 2.168), [-.33, .205, 2.168], [-.33, .205, 2.168]]); }
   pipe.box(.022, .05, .07, .56, .215, 2.08, 0x3b4150); add(body, pipe, .01, false, .8);
   body.add(patch(dark, basic(0x05070c)));
 
   // Leuchten
-  const red = basic(0xc01f26).clone(), core = basic(0xffb04a), amber = basic(0xe2701c), beam = basic(0xfff3b0), clear = basic(0xc9d2e4), chrome = basic(0x8e97ad), deep = basic(0x6d0f18), ink = basic(INK), put = (...a) => body.add(lens(...a));
+  const red = basic(0xc01f26).clone(), core = basic(0xffb04a).clone(), amber = basic(0xe2701c), clear = basic(0xc9d2e4), chrome = basic(0x8e97ad), deep = basic(0x6d0f18).clone(), ink = basic(INK), put = (...a) => body.add(lens(...a));
   for (const x of [-1, 1]) {
     const R = (a, b, ...r) => put(G, x > 0 ? a : -b, x > 0 ? b : -a, ...r);
     R(.33, .85, .59, .765, .006, deep); R(.7, .84, .598, .757, .01, amber); R(.345, .69, .598, .757, .01, red); // Blinker, Rücklicht
@@ -112,7 +115,6 @@ export function buildHachi() {
     R(.215, .25, .6, .66, .012, clear); // Kennzeichenlicht
     const f = (a, b, ...r) => put(F, x > 0 ? a : -b, x > 0 ? b : -a, ...r); f(.34, .47, .482, .545, .0, amber); f(.48, .7, .482, .545, .0, clear); f(.475, .48, .48, .547, .002, ink);
     const y0 = .676, P = (z, y) => [x * (sideX(z, Math.min(y, top(z))) + .007), y, z]; body.add(patch([[P(-1.93, .636), P(-1.72, .64), P(-1.72, .69), P(-1.93, y0)]], amber)); // Seitenblinker
-    const L = (w, h, z, mt) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mt); q.rotation.y = Math.PI; q.position.set(x * .5, .772, z); body.add(q); }; L(.27, .135, -1.969, chrome); L(.235, .105, -1.973, beam);
   }
   for (const y of [.492, .512, .532]) put(F, -.32, .32, y, y + .007, .001, basic(0x39405a)); // Kühlerlamellen
 
@@ -148,9 +150,10 @@ export function buildHachi() {
   const fp = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); fp.rotation.y = Math.PI; fp.position.set(0, .38, -2.133); body.add(fp);
   for (const x of [-1, 1]) { const q = label('夜走り', .6, .18, '#10131c', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'); q.position.set(x * .814, .69, -.1); q.rotation.y = (x * Math.PI) / 2; q.rotation.order = 'YXZ'; q.rotation.x = -.06; body.add(q); }
 
+  for (const x of [-1, 1]) stripe([[-1.95, .335], [-1.665, .335], [-1.655, .345], [-1.655, .655], [-1.665, .665], [-1.95, .665], [-1.96, .655], [-1.96, .345], [-1.95, .335]], .009, (z, u) => { const p = topP(z, (x * u) / wid(z)); return [p[0], p[1] + .004, z]; }); // Fuge der Scheinwerferdeckel
   merge(body);
 
   const wheels = [];
   for (const z of [ZF, ZR]) for (const x of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .7, RY, z); st.add(sp); add(sp, wheel(x), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, pipes: [[-.33, .205, 2.17, .85]], lamps: [-1, 1].map((x) => new THREE.Vector3(x * .56, .68, 2.06)), brake(on) { red.color.set(on ? 0xff2b2b : 0xc01f26); core.color.set(on ? 0xfff0b0 : 0xffb04a); deep.color.set(on ? 0xa3141f : 0x6d0f18); } };
+  return { root, body, wheels, tails: [red, core, deep], pipes: [[-.33, .205, 2.17, .85]], lamps: [-1, 1].map((x) => new THREE.Vector3(x * .56, .68, 2.06)), brake(on) { red.color.set(on ? 0xff2b2b : 0xc01f26); core.color.set(on ? 0xfff0b0 : 0xffb04a); deep.color.set(on ? 0xa3141f : 0x6d0f18); }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.46, 0, k); g.visible = k > .02; } } };
 }

@@ -2,21 +2,21 @@ import * as THREE from 'three';
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
-  uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uWet: { value: 0 }, uT: { value: 0 },
+  uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 },
   uFog: { value: new THREE.Color(0x0c1630) },
 };
 const common = `
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uWet,uT; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
 float lamp(vec3 p){vec3 L=p-uCar;float z=dot(L,uF),x=dot(L,uR);float s=1.+max(z,0.)*.27;
  float c=exp(-sq((x-.55-z*.05)/s)*2.2)+exp(-sq((x+.55+z*.05)/s)*2.2);
- return min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
+ return uOn*min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
 float band(float l){float s=l*4.,f=fract(s);return (floor(s)+smoothstep(.35,.65,f))/4.;}
 vec3 lit(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
  vec3 L=p-uCar;float z=max(-dot(L,uF),0.),x=dot(L,uR);
- float r=smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
+ float r=uOn*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  return c+vec3(.62,.05,.06)*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*(uWet>.5?.0082:.0058),1.6)));}

@@ -49,13 +49,15 @@ export function buildMiata() {
     const g = [], uv = [], us = range(-.89, .89, 8), ts = range(.2, 2.62, 8), v = (t, u) => [(u / .89 + 1) / 2, (t - .2) / 2.42]; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const p = [[ts[i], us[j]], [ts[i], us[j + 1]], [ts[i + 1], us[j + 1]], [ts[i + 1], us[j]]]; g.push(p.map(([t, u]) => roof(t, u, 0))); uv.push(p.map(([t, u]) => v(t, u))); } const pane = patch(g, glassTex(), uv); pane.renderOrder = 3; body.add(pane); }
 
   // Klappscheinwerfer: Gehäuse um die hintere Kante drehbar, Deckel in Wagenfarbe
+  const lids = [];
   const pods = X2.map((x) => { const g = new THREE.Group(), m = new Mesh(), lid = new Mesh(), W = .128, H = .215, D = .27, y = .735; g.position.set(x * .54, y, -1.4);
     const F = [[-W, -.12, -D + .03], [W, -.12, -D + .03], [W, H - .06, -D - .01], [-W, H - .06, -D - .01]], B = [[-W, -.1, 0], [W, -.1, 0], [W, .012, .0], [-W, .012, 0]], o = [0, 0, -.13]; m.quad(...F, 0x14161f, o); for (const i of [1, 3]) m.quad(F[i], F[(i + 1) % 4], B[(i + 1) % 4], B[i], 0x14161f, o);
     const a = [F[3], F[2], B[2], B[3]], up = (p, k) => [p[0] * 1.05, p[1] + k, p[2] - (p[2] < -.1 ? .012 : -.012)]; lid.quad(...a.map((p) => up(p, .016)), RED, [0, -1, -.1]); for (let i = 0; i < 4; i++) lid.quad(up(a[i], .016), up(a[(i + 1) % 4], .016), up(a[(i + 1) % 4], -.004), up(a[i], -.004), i === 0 ? TRIM : RED, [0, .1, -.13]);
     add(g, m, .009, false, .5); add(g, lid, .009, false, .6);
     const c = (r, off, mat, cy = 0) => { const q = [], P = (t, k) => { const py = .022 + cy + Math.sin(t) * r * k; return [Math.cos(t) * r * k, py, -D + .03 - .04 * ((py + .12) / .275) - off]; }; for (let i = 0; i < 24; i++) q.push([P(i * .2618, 1), P((i + 1) * .2618, 1), P(0, 0), P(0, 0)]); g.add(patch(q, mat)); }; c(.103, .003, chrome); c(.092, .006, basic(0xfff0a8)); c(.06, .009, basic(0xfffbe4)); c(.026, .012, basic(0xffffff));
     merge(g); body.add(g); return g; });
-  for (const x of X2) { const q = [], P = (a, b) => { const px = lerp(.405, .675, a), z = lerp(-1.68, -1.39, b), p = dz(z, px / dz(z, 1)[0], .006); return [x * p[0], p[1], p[2]]; }; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) q.push([P(i / 6, j / 6), P((i + 1) / 6, j / 6), P((i + 1) / 6, (j + 1) / 6), P(i / 6, (j + 1) / 6)]); body.add(patch(q, inner)); } // Schacht
+  for (const x of X2) { const q = [], P = (a, b) => { const px = lerp(.405, .675, a), z = lerp(-1.68, -1.39, b), p = dz(z, px / dz(z, 1)[0], .006); return [x * p[0], p[1], p[2]]; }; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) q.push([P(i / 6, j / 6), P((i + 1) / 6, j / 6), P((i + 1) / 6, (j + 1) / 6), P(i / 6, (j + 1) / 6)]); body.add(patch(q, inner)); // Schacht
+    const m = new Mesh(), g = new THREE.Group(); for (const c of q) m.quad(...c.map((p) => [p[0], p[1] + .006, p[2] - .003]), RED, [x * .54, 0, -1.4]); add(g, m, .007, false, .6); g.visible = false; body.add(g); lids.push(g); } // Deckel, wenn die Scheinwerfer zu sind
 
   // Front: Blinkergläser, lächelndes Maul, Fugen
   for (const x of X2) { pill(false, x, .37, .7, .487, .555, .006, gloss, .3); pill(false, x, .38, .69, .493, .549, .012, basic(0xc9d2e4), .3); pill(false, x, .45, .6, .498, .544, .02, amber, .25); pill(false, x, .93, 1.05, .4, .432, .008, amber, .2); pill(true, x, .95, 1.1, .41, .44, .008, deep, .2); }
@@ -90,5 +92,5 @@ export function buildMiata() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .728, RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .1, n: 7, b: .024, face: 0xc3c9d8, edge: 0x6a7288, lip: 0xb9c0d0, hub: 0xaab2c6 }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, eyes: [.54, .76, -1.7], pipes: [[.52, .222, 1.985, .95]], lamps: X2.map((x) => new THREE.Vector3(x * .5, .62, 1.94)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.66, 0, k); g.visible = k > .02; } } };
+  return { root, body, wheels, tails: [tail], eyes: [.54, .76, -1.7], pipes: [[.52, .222, 1.985, .95]], lamps: X2.map((x) => new THREE.Vector3(x * .5, .62, 1.94)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.66, 0, k); g.visible = k > .02; } for (const l of lids) l.visible = k <= .02; } };
 }

@@ -106,5 +106,5 @@ export function buildKaze() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .755 : .772), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .108, n: 6, b: .024, face: 0x9a7a55, edge: 0x4a3a2b, lip: 0xa98b66, hub: 0x23262f }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, pipes: [[.5, .235, 2.2, 1.15]], lamps: X2.map((x) => new THREE.Vector3(x * .53, .66, 2.08)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.66, 0, k); g.visible = k > .02; } } };
+  return { root, body, wheels, tails: [tail], pipes: [[.5, .235, 2.2, 1.15]], lamps: X2.map((x) => new THREE.Vector3(x * .53, .66, 2.08)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.66, 0, k); g.visible = k > .02; } } };
 }

@@ -39,7 +39,7 @@ export function buildYuki() {
   const box = (bk, x, a, b, y0, y1, off, mat, uv, n = 10) => strip(bk, x * a, x * b, typeof y0 === 'function' ? y0 : () => y0, typeof y1 === 'function' ? y1 : () => y1, off, mat, n, uv);
   const disc = (s0, y0, r, off, m) => { const q = [], x = Math.sign(s0), P = (t, k) => skin(Math.abs(s0) + Math.cos(t) * r * k, y0 + Math.sin(t) * r * k, x, off); for (let i = 0; i < 24; i++) q.push([P((i / 24) * 6.2832, 1), P(((i + 1) / 24) * 6.2832, 1), P(0, 0), P(0, 0)]); body.add(patch(q, m)); };
   // Front: Scheinwerfer, Grill, Stossstange mit grossem Einlass und runden Nebellampen
-  const h0 = .33, h1 = .93, hu = (s) => .592 + .02 * ss(.55, h1, Math.abs(s)), hl = (s) => .487 + .03 * ss(.5, h1, Math.abs(s)), head = headTex();
+  const h0 = .33, h1 = .93, hu = (s) => .592 + .02 * ss(.55, h1, Math.abs(s)), hl = (s) => .487 + .03 * ss(.5, h1, Math.abs(s)), head = headTex(); head.userData.head = true;
   for (const x of X2) { box(false, x, h0 - .012, h1 + .012, (s) => hl(s) - .011, (s) => hu(s) + .009, .012, gloss, undefined, 26); box(false, x, h0, h1, hl, hu, .017, head, (s, f) => [(Math.abs(s) - h0) / (h1 - h0), f], 26); }
   strip(false, -.3, .3, (s) => .492 + .03 * ss(.2, .3, Math.abs(s)), () => .592, .012, gloss, 18); strip(false, -.278, .278, (s) => .503 + .026 * ss(.2, .278, Math.abs(s)), () => .583, .016, inner, 18);
   for (const y of [.525, .552]) strip(false, -.272, .272, () => y, () => y + .008, .019, chrome, 10);
@@ -103,5 +103,5 @@ export function buildYuki() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .752 : .758), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .104, n: 10, b: .0125, face: 0xd8a637, edge: 0x7a5618, lip: 0xe0b75a, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, pipes: [[.5, .222, 2.25, 1.1]], eyes: [.5, .55, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .6, .72, 2.13)), brake(on) { tail.map = on ? hot.map : dim.map; } };
+  return { root, body, wheels, tails: [tail], pipes: [[.5, .222, 2.25, 1.1]], eyes: [.5, .55, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .6, .72, 2.13)), brake(on) { tail.map = on ? hot.map : dim.map; } };
 }
