@@ -11,6 +11,9 @@ export const CARS = [
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
   { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
+  // absichtlich viel zu stark
+  { id: 'king', box: [1.72, .86], name: 'KingTwing_0', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
+    top: 78, acc: 26, grip: 17, slide: 30, angle: 0.74, wet: 1, brake: 32, stats: [10, 10, 10, 10] },
 ];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -59,7 +62,7 @@ export function step(c, input, dt) {
   const top = c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0);
   let a = spec.acc * (c.boost > 0 ? 1.7 : 1) * (1 - (c.v / top) ** 2);
   if (c.drift) a = Math.max(a, -5) - 1.2;
-  if (input.brake) a = -17 * w;
+  if (input.brake) a = -(spec.brake ?? 17) * w;
   c.v = Math.max(0, c.v + a * dt);
 
   c.x += Math.sin(c.phi) * c.v * dt;
