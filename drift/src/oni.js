@@ -93,5 +93,5 @@ export function buildOni() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .735 : .742), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .102, n: 5, b: .03, face: 0xb8976c, edge: 0x5e4a34, lip: 0xcfd4e0, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, lamps: X2.map((x) => new THREE.Vector3(x * .53, .685, 2.12)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.62, 0, k); g.visible = k > .02; } } };
+  return { root, body, wheels, pipes: [[-.5, .215, 2.23, .8], [-.39, .215, 2.23, .8]], lamps: X2.map((x) => new THREE.Vector3(x * .53, .685, 2.12)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.62, 0, k); g.visible = k > .02; } } };
 }

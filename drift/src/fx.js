@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lerp } from './carparts.js';
 // Rauch, Funken, Reifenspuren, Rücklichtbahnen, Regen
 export class Puffs {
   constructor(scene, n = 110) {
@@ -54,5 +55,18 @@ export class Rain {
     this.o = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
       vertexShader: 'attribute float e;uniform float uT;uniform vec3 uC,uV;varying float v;void main(){vec3 B=vec3(30.,14.,30.);vec3 p=position*B;p.y-=uT*17.;p=mod(p-uC,B)-B*.5+uC;p+=e*(vec3(0.,.55,0.)+uV*.018);v=e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
       fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.72,.8,1.,.42*(1.-v*.8));}' })); this.o.frustumCulled = false; this.o.renderOrder = 6; scene.add(this.o);
+  }
+}
+
+export class Flame { // Stichflamme aus dem Auspuff: gezackte Hüllen von Dunkelrot bis Weiss, 24 Bilder pro Sekunde
+  constructor(scene) {
+    this.t = 0; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.N = 14; this.R = [[0, .45], [.08, .8], [.2, 1], [.36, .95], [.52, .8], [.7, .55], [1, .16]];
+    this.L = [[0x7a0f12, 1.13, 1.05], [0xf2541b, 1, 1], [0xffb52e, .72, .8], [0xfff6cf, .42, .55]].map(([color, r, l], i) => { const g = new THREE.BufferGeometry(), n = this.R.length, ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * this.N * 3), 3)); for (let k = 0; k < n - 1; k++) for (let j = 0; j < this.N; j++) { const a = k * this.N + j, b = k * this.N + (j + 1) % this.N; ix.push(a, b, a + this.N, b, b + this.N, a + this.N); } g.setIndex(ix);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false })); m.renderOrder = 7 + i; m.frustumCulled = false; this.g.add(m); return { g, r, l }; });
+  }
+  update(dt, k, pipe, body) { // k: Stärke 0..1.6, pipe: [x, y, z, Grösse]
+    this.g.visible = !!pipe && k > .05; if (!this.g.visible) return; this.g.matrixAutoUpdate = false; this.g.matrix.copy(body.matrixWorld); this.g.matrixWorldNeedsUpdate = true;
+    if ((this.t -= dt) > 0) return; this.t = 1 / 24; const s = pipe[3] * Math.min(1.25, .45 + k * .6), len = s * (.35 + k * .75) * (.8 + Math.random() * .4), rad = s * .15, bend = (Math.random() - .5) * .1, J = this.R.map(() => Array.from({ length: this.N }, () => .8 + Math.random() * .4)), T = Array.from({ length: this.N }, (_, j) => (j % 2 ? .42 + Math.random() * .2 : .72 + Math.random() * .4)); // T: jede zweite Zunge kurz, das gibt Zacken
+    for (const { g, r, l } of this.L) { const p = g.attributes.position; this.R.forEach(([f, w], a) => { for (let j = 0; j < this.N; j++) { const q = (j / this.N) * 6.2832, e = w * rad * r * (a ? J[a][j] : 1), z = f * len * l * lerp(1, T[j], f * f); p.setXYZ(a * this.N + j, pipe[0] + Math.cos(q) * e + bend * f * f, pipe[1] + Math.sin(q) * e + f * f * len * .16, pipe[2] - .01 + z); } }); p.needsUpdate = true; }
   }
 }

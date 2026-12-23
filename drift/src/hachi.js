@@ -152,5 +152,5 @@ export function buildHachi() {
 
   const wheels = [];
   for (const z of [ZF, ZR]) for (const x of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .7, RY, z); st.add(sp); add(sp, wheel(x), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, lamps: [-1, 1].map((x) => new THREE.Vector3(x * .56, .68, 2.06)), brake(on) { red.color.set(on ? 0xff2b2b : 0xc01f26); core.color.set(on ? 0xfff0b0 : 0xffb04a); deep.color.set(on ? 0xa3141f : 0x6d0f18); } };
+  return { root, body, wheels, pipes: [[-.33, .205, 2.17, .85]], lamps: [-1, 1].map((x) => new THREE.Vector3(x * .56, .68, 2.06)), brake(on) { red.color.set(on ? 0xff2b2b : 0xc01f26); core.color.set(on ? 0xfff0b0 : 0xffb04a); deep.color.set(on ? 0xa3141f : 0x6d0f18); } };
 }

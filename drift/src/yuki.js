@@ -103,5 +103,5 @@ export function buildYuki() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .752 : .758), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .104, n: 10, b: .0125, face: 0xd8a637, edge: 0x7a5618, lip: 0xe0b75a, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, eyes: [.5, .55, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .6, .72, 2.13)), brake(on) { tail.map = on ? hot.map : dim.map; } };
+  return { root, body, wheels, pipes: [[.5, .222, 2.25, 1.1]], eyes: [.5, .55, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .6, .72, 2.13)), brake(on) { tail.map = on ? hot.map : dim.map; } };
 }
