@@ -1,0 +1,23 @@
+// Alles synthetisch, keine Audiodateien.
+export class Sound {
+  constructor() { this.on = true; }
+  start() {
+    if (this.c) return this.c.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = this.c = new A(), m = this.m = c.createGain(); m.gain.value = this.on ? .5 : 0; m.connect(c.destination);
+    const osc = (t, g, to) => { const o = c.createOscillator(), a = c.createGain(); o.type = t; a.gain.value = g; o.connect(a).connect(to); o.start(); return { o, a }; };
+    const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3; this.eg = c.createGain(); this.eg.gain.value = 0; lp.connect(this.eg).connect(m);
+    this.e = [osc('sawtooth', .3, lp), osc('square', .16, lp), osc('sawtooth', .13, lp)];
+    const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
+    const loop = (type, f, q) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(m); s.start(); return { l, g }; };
+    this.sq = loop('bandpass', 1500, 9); this.sq2 = loop('bandpass', 2350, 14); this.wind = loop('lowpass', 500, .5); this.rain = loop('highpass', 2600, .4);
+  }
+  mute(on) { this.on = on; if (this.c) this.m.gain.setTargetAtTime(on ? .5 : 0, this.c.currentTime, .03); }
+  set(rpm, load, slip, v, wet, live) {
+    if (!this.c) return; const t = this.c.currentTime, s = (p, x, k = .04) => p.setTargetAtTime(x, t, k), f = 38 + rpm * 130;
+    this.e.forEach((e, i) => s(e.o.frequency, f * [1, 2.01, .5][i])); s(this.lp.frequency, 350 + rpm * 1900 * (.4 + load * .6)); s(this.eg.gain, live ? .2 + load * .12 : 0);
+    const q = live ? slip * (wet ? .35 : 1) : 0; s(this.sq.g.gain, q * .55); s(this.sq2.g.gain, q * .3); s(this.sq.l.frequency, 1150 + v * 12 + Math.random() * 120); s(this.sq2.l.frequency, 1900 + v * 16 + Math.random() * 180);
+    s(this.wind.g.gain, live ? v * .006 : 0); s(this.rain.g.gain, wet ? .05 : 0, .3);
+  }
+  hit(f, dur, g) { if (!this.c) return; const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = f; a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(l).connect(a).connect(this.m); s.start(); s.stop(c.currentTime + dur); }
+  blip(fs, g = .16) { if (!this.c) return; const c = this.c; fs.forEach((f, i) => { const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + i * .08; o.type = 'square'; o.frequency.value = f; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(a).connect(this.m); o.start(t); o.stop(t + .17); }); }
+}

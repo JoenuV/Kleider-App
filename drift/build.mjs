@@ -1,0 +1,20 @@
+// Baut alles in EINE HTML-Datei: drift/nightpass.html (zum Weitergeben) und public/drift/ (installierbar, offline).
+import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const root = new URL('.', import.meta.url), at = (p) => new URL(p, root);
+const r = await build({ entryPoints: [at('src/main.js').pathname], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'inline', charset: 'utf8' });
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), tpl = readFileSync(at('src/index.html'), 'utf8');
+const page = (head) => tpl.replace('<!--PWA-->', () => head).replace('/*GAME*/', () => js);
+writeFileSync(at('nightpass.html'), page(''));
+const out = '../public/drift/'; mkdirSync(at(out), { recursive: true });
+const html = page('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">');
+writeFileSync(at(out + 'index.html'), html);
+writeFileSync(at(out + 'manifest.webmanifest'), JSON.stringify({ id: './', name: 'Nightpass Drift', short_name: 'Nightpass', lang: 'en', start_url: './', scope: './', display: 'fullscreen', background_color: '#07090f', theme_color: '#07090f', categories: ['games'], icons: [{ src: 'icon-180.png', sizes: '180x180', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, 2));
+const v = createHash('sha256').update(html).digest('hex').slice(0, 10);
+writeFileSync(at(out + 'sw.js'), `const C='nightpass-${v}';
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.webmanifest','icon-180.png','icon-512.png'])).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('nightpass-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.open(C).then(c=>c.match(e.request.mode==='navigate'?'./':e.request)).then(r=>r||fetch(e.request)))});
+`);
+console.log('Fertig:', Math.round(html.length / 1024), 'KB, Version', v);

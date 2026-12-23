@@ -37,7 +37,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Das Driftspiel unter /drift/ hat einen eigenen Service Worker.
+        globIgnores: ['drift/**'],
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/drift(\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

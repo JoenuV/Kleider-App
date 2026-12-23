@@ -1,0 +1,125 @@
+import { HALF_W } from './track.js';
+
+// Werte in SI. grip/slide = Querbeschleunigung im Griff bzw. im Drift.
+// stats: 1-10 für die Anzeige in der Garage.
+export const CARS = [
+  { id: 'hachi', name: 'Hachi', kind: 'Light rear-drive hatch', note: 'Friendly and nimble. The one to start with.',
+    top: 45, acc: 9.5, grip: 9.6, slide: 19.5, angle: 0.62, wet: 0.8, stats: [5, 5, 7, 7] },
+  { id: 'kaze', name: 'Kaze', kind: 'Rotary wedge', note: 'Huge angles, big points, little grip.',
+    top: 48, acc: 10.5, grip: 8.2, slide: 20.5, angle: 0.8, wet: 0.7, stats: [7, 7, 4, 10] },
+  { id: 'oni', name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
+    top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
+  { id: 'yuki', name: 'Yuki', kind: 'All-wheel-drive sedan', note: 'Glued to the road, even in the rain.',
+    top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
+];
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
+
+// phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
+export function newCar(track, spec, wet) {
+  const p = track.at(6);
+  return { track, spec, wet, x: p.x, y: p.y, z: p.z, phi: 0, beta: 0, v: 0, s: 6, d: 0, steer: 0,
+    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0 };
+}
+
+export function step(c, input, dt) {
+  const { spec, track } = c;
+  const w = c.wet ? spec.wet : 1;
+  c.steer = ease(c.steer, clamp(input.steer, -1, 1), 11, dt);
+  c.hit = 0;
+  c.braking = !!input.brake;
+
+  // Drift einleiten, Richtung wechseln, beenden
+  if (!c.drift && input.drift && Math.abs(c.steer) > 0.15 && c.v > 11) {
+    c.drift = Math.sign(c.steer); c.driftT = 0; c.flipT = 0;
+  }
+  if (c.drift) {
+    c.driftT += dt;
+    c.flipT = c.steer * c.drift < -0.55 ? c.flipT + dt : 0;
+    if (input.drift && c.flipT > 0.28) { c.drift = -c.drift; c.flipT = 0; }
+    if (c.v < 8) c.drift = 0;
+    else if (!input.drift) {
+      if (c.driftT > 0.9) c.boost = Math.min(1.5, c.driftT * 0.45);
+      c.drift = 0;
+    }
+  }
+  const into = c.steer * c.drift; // 1 = eindrehen, -1 = gegenlenken
+  const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * into) * (c.wet ? 1.12 : 1) : c.steer * 0.07;
+  c.beta = ease(c.beta, want, c.drift ? 5.5 : c.wet ? 4 : 5.5, dt);
+
+  // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
+  const lat = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
+  let rate = (lat * w) / Math.max(c.v, 9);
+  rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
+  c.phi += (rate + c.k * c.v * 0.36) * dt;
+
+  // Längsdynamik
+  c.boost = Math.max(0, c.boost - dt);
+  const top = c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0);
+  let a = spec.acc * (c.boost > 0 ? 1.7 : 1) * (1 - (c.v / top) ** 2);
+  if (c.drift) a = Math.max(a, -5) - 1.2;
+  if (input.brake) a = -17 * w;
+  c.v = Math.max(0, c.v + a * dt);
+
+  c.x += Math.sin(c.phi) * c.v * dt;
+  c.z -= Math.cos(c.phi) * c.v * dt;
+  project(c);
+
+  // Leitplanke und Mauer
+  const lim = HALF_W - 0.95, p = track.at(c.s);
+  if (Math.abs(c.d) > lim) {
+    const side = Math.sign(c.d), rel = c.phi - p.a;
+    const over = c.d - side * lim;
+    c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d = side * lim;
+    if (rel * side > 0) {
+      const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel)));
+      c.phi = p.a - rel * 0.25;
+      c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
+      if (impact > 2.2) { c.hit = impact; c.drift = 0; c.boost = 0; c.beta *= 0.3; }
+    }
+  }
+  c.k = p.k; c.y = p.y;
+}
+
+function project(c) {
+  for (let i = 0; i < 4; i++) {
+    const p = c.track.at(c.s), dx = c.x - p.x, dz = c.z - p.z;
+    c.s = Math.max(0, c.s + dx * Math.sin(p.a) - dz * Math.cos(p.a));
+    c.d = dx * Math.cos(p.a) + dz * Math.sin(p.a);
+  }
+}
+
+// Zeitangriff mit Punktekette
+export const GATE = 700;
+export function newRun(wet) {
+  return { time: 38, t: 0, gate: GATE, gates: 0, score: 0, chain: 0, chainT: 0, mult: 1, held: 0, bestChain: 0, top: 0, wet, over: false };
+}
+export function score(run, c, dt) {
+  const ev = [];
+  run.t += dt; run.time -= dt; run.top = Math.max(run.top, c.v);
+  if (c.drift && Math.abs(c.beta) > 0.2) {
+    run.held += dt; run.chainT = 1.4;
+    const m = Math.min(8, 1 + Math.floor(run.held / 1.5));
+    if (m > run.mult) ev.push('mult');
+    run.mult = m;
+    const near = HALF_W - 0.95 - Math.abs(c.d) < 1 ? 1.5 : 1;
+    run.chain += c.v * Math.abs(c.beta) * 9 * near * (run.wet ? 1.25 : 1) * dt;
+  } else if (run.chain && (run.chainT -= dt) <= 0) {
+    const pts = Math.round(run.chain * run.mult);
+    run.score += pts; run.bestChain = Math.max(run.bestChain, pts);
+    run.banked = pts; run.chain = 0; run.held = 0; run.mult = 1; ev.push('bank');
+  }
+  if (c.hit) { if (run.chain) ev.push('lost'); run.chain = 0; run.held = 0; run.mult = 1; }
+  if (c.s >= run.gate) {
+    run.gates++; run.gate += GATE;
+    run.added = Math.max(17, 25 - run.gates * 0.7) + (run.wet ? 2 : 0);
+    run.time += run.added; run.score += 500 * run.gates; ev.push('gate');
+  }
+  if (run.time <= 0) {
+    run.time = 0; run.over = true;
+    const pts = Math.round(run.chain * run.mult);
+    run.score += pts; run.bestChain = Math.max(run.bestChain, pts); run.chain = 0;
+  }
+  return ev;
+}

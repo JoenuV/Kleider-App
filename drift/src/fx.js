@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+// Rauch, Funken, Reifenspuren, Rücklichtbahnen, Regen
+export class Puffs {
+  constructor(scene, n = 110) {
+    this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 }));
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS: { value: 500 } },
+      vertexShader: 'attribute vec4 a;varying vec4 v;uniform float uS;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=a.x>0.?a.x*uS/-p.z:0.;}',
+      fragmentShader: `varying vec4 v;void main(){vec2 p=gl_PointCoord-.5;float a=atan(p.y,p.x)+v.z,r=length(p);
+        if(v.w>.5){if(r>.5*(1.-smoothstep(.0,.5,abs(p.y))*.3))discard;gl_FragColor=vec4(1.,.8,.35,v.y);return;}
+        float e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
+        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s);if(r>e-.018)c=vec3(.24,.27,.38);gl_FragColor=vec4(c,v.y);}` });
+    const p = new THREE.Points(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
+  }
+  emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, rot: Math.random() * 6 }, o); p.life = p.max; }
+  update(dt) {
+    const P = this.g.attributes.position, A = this.g.attributes.a;
+    this.d.forEach((p, i) => { if (p.life > 0) { p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
+    P.needsUpdate = A.needsUpdate = true;
+  }
+}
+export class Ribbon { // Leuchtbahn hinter einem Rücklicht
+  constructor(scene, n = 34, w = .1) {
+    this.n = n; this.w = w; this.h = []; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    const ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m);
+  }
+  clear() { this.h = []; }
+  update(p, rx, rz, k) {
+    this.h.unshift({ x: p.x, y: p.y, z: p.z, rx, rz, k }); if (this.h.length > this.n) this.h.pop();
+    const P = this.g.attributes.position, C = this.g.attributes.color;
+    for (let i = 0; i < this.n; i++) { const e = this.h[Math.min(i, this.h.length - 1)], f = Math.pow(1 - i / (this.n - 1), 1.3) * e.k, w = this.w;
+      P.setXYZ(i * 2, e.x - e.rx * w, e.y, e.z - e.rz * w); P.setXYZ(i * 2 + 1, e.x + e.rx * w, e.y + .06, e.z + e.rz * w); C.setXYZ(i * 2, f, f * .1, f * .12); C.setXYZ(i * 2 + 1, f, f * .16, f * .16); }
+    P.needsUpdate = C.needsUpdate = true;
+  }
+}
+export class Skids {
+  constructor(scene, n = 420) {
+    this.n = n; this.i = 0; this.last = [null, null]; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
+    const ix = []; for (let i = 0; i < n; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070d, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
+  }
+  clear() { this.g.attributes.position.array.fill(0); this.g.attributes.position.needsUpdate = true; this.last = [null, null]; }
+  add(k, p, rx, rz) {
+    if (!p) { this.last[k] = null; return; } const l = this.last[k], c = [p.x - rx * .1, p.y, p.z - rz * .1, p.x + rx * .1, p.y, p.z + rz * .1];
+    if (l) { if (Math.hypot(l[0] - c[0], l[2] - c[2]) < .5) return; const a = this.g.attributes.position; a.array.set([...l, ...c], (this.i++ % this.n) * 12); a.needsUpdate = true; } this.last[k] = c;
+  }
+}
+export class Rain {
+  constructor(scene, n = 750) {
+    this.u = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } }; const p = new Float32Array(n * 6), e = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+    this.o = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: 'attribute float e;uniform float uT;uniform vec3 uC,uV;varying float v;void main(){vec3 B=vec3(30.,14.,30.);vec3 p=position*B;p.y-=uT*17.;p=mod(p-uC,B)-B*.5+uC;p+=e*(vec3(0.,.55,0.)+uV*.018);v=e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+      fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.72,.8,1.,.42*(1.-v*.8));}' })); this.o.frustumCulled = false; this.o.renderOrder = 6; scene.add(this.o);
+  }
+}
