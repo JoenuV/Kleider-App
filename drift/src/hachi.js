@@ -141,7 +141,7 @@ export function buildHachi() {
 
   // Schriften
   const deck = (txt, w, h, u, font, box) => { const q = label(txt, w, h, '#151925', box, font), a = topP(1.83, u), b = topP(1.93, u); q.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .006, 1.88 + .004); q.rotation.x = -Math.atan2(.1, a[1] - b[1]); body.add(q); };
-  deck('TWIN CAM 16', .36, .05, -.6, 'italic 900 34px Arial,sans-serif'); deck('HACHI', .22, .058, .68, '900 58px Arial,sans-serif', '#c9cedb');
+  deck('TWIN CAM 16', .36, .05, -.6, 'italic 900 34px Arial,sans-serif'); deck('AE86', .22, .058, .68, '900 58px Arial,sans-serif', '#c9cedb');
   const tag = label('AE86', .17, .036, '#d9deea', null, '700 40px Arial,sans-serif'); tag.position.set(0, .757, 2.052); body.add(tag);
   const plate = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); plate.position.set(0, .652, 2.064); body.add(plate);
   const nose = label('AE86', .17, .045, '#f0f2f8', '#a3141f', '900 54px Arial,sans-serif'); nose.rotation.y = Math.PI; nose.position.set(0, .515, -2.122); body.add(nose);
