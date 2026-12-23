@@ -32,7 +32,7 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = new Mesh(), dark = [], lines = [];
   const arcs = range(0, Math.PI, 16).map((a) => Math.cos(a) * ARCH), arch = (z, zc) => RY + Math.sqrt(Math.max(0, ARCH ** 2 - (z - zc) ** 2));
   const inArch = (z) => (Math.abs(z - ZF) < ARCH ? ZF : Math.abs(z - ZR) < ARCH ? ZR : null);
-  const cols = [...range(0, LEN, 58).filter((l) => inArch(find(l, 0)[2]) === null), ...arcs.flatMap((a) => [lOf(ZF + a), lOf(ZR + a)])].sort((a, b) => a - b).filter((v, i, q) => !i || v - q[i - 1] > .004);
+  const cols = [...range(0, LEN, 58).filter((l) => inArch(find(l, 0)[2]) === null), ...arcs.flatMap((a) => [lOf(ZF + a), lOf(ZR + a)]), ...(C.hole ? [lOf(C.hole[0]), lOf(C.hole[1])] : [])].sort((a, b) => a - b).filter((v, i, q) => !i || v - q[i - 1] > .004);
   const V = [0, .06, .14, .26, .4, .54, .66, .76, .85, .92, .965, 1], us = [-1, -.96, -.88, -.78, -.66, -.5, -.3, 0, .3, .5, .66, .78, .88, .96, 1];
   for (let i = 0; i < cols.length - 1; i++) {
     const a = cols[i], b = cols[i + 1], za = find(a, 0)[2], zb = find(b, 0)[2], c = (za + zb) / 2, zc = inArch(c), lo = (z) => (zc === null ? sill(z) : Math.max(sill(z), arch(z, zc))), ya = lo(za), yb = lo(zb), Y = (z, v, l) => Math.max(l, lerp(sill(z), sh(z), v)), o = [0, .5, c * .8];
@@ -42,12 +42,12 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
       if (zc !== null) { const inn = (z, y) => [x * .5, y, z]; dark.push([p, q, inn(zb, yb), inn(za, ya)], [inn(za, .16), inn(zb, .16), inn(zb, yb), inn(za, ya)]); }
     }
     m.noHull = a < .7 || b > LEN - .7; // schmale Streifen an Nase und Heck
-    for (let k = 0; k < us.length - 1; k++) m.quad(deck(a, us[k]), deck(a, us[k + 1]), deck(b, us[k + 1]), deck(b, us[k]), col, [0, .1, c]);
+    const open = C.hole && c > C.hole[0] && c < C.hole[1]; for (let k = 0; k < us.length - 1; k++) if (!open || Math.abs(us[k] + us[k + 1]) / 2 > C.hole[2]) m.quad(deck(a, us[k]), deck(a, us[k + 1]), deck(b, us[k + 1]), deck(b, us[k]), col, [0, .1, c]);
     m.noHull = false; const f = (l, z, x) => { const p = skin(l, sill(z), x); return [Math.sign(p[0]) * Math.min(.76, Math.abs(p[0])), p[1] + .004, p[2]]; }; dark.push([f(a, za, -1), f(a, za, 1), f(b, zb, 1), f(b, zb, -1)]);
   }
   // Kabine: Dachschale und Flanken
   const T = range(0, 6, 48), UU = range(-1, 1, 12), co = [0, .75, .4];
-  for (let i = 0; i < T.length - 1; i++) {
+  if (!C.hole) for (let i = 0; i < T.length - 1; i++) { // offene Autos (hole = [z vorn, z hinten, u]) haben kein Dach
     for (let k = 0; k < UU.length - 1; k++) m.quad(roof(T[i], UU[k]), roof(T[i], UU[k + 1]), roof(T[i + 1], UU[k + 1]), roof(T[i + 1], UU[k]), col, co);
     for (const x of X2) for (let k = 0; k < 9; k++) { const P = (t, v) => { const z = cab[0](t); return side(z, lerp(Math.min(sh(z) - DROP, cab[1](t)), cab[1](t), v), x); }; m.quad(P(T[i], k / 9), P(T[i + 1], k / 9), P(T[i + 1], (k + 1) / 9), P(T[i], (k + 1) / 9), col, co); }
   }

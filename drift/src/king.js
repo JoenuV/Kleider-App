@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lerp, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
-// KingTwing_0: kleiner himmelblauer Stadtflitzer der 90er mit Froschaugen, dicken grauen Stossstangen und Radkappen
+// Twingo: kleiner himmelblauer Stadtflitzer der 90er mit Froschaugen, dicken grauen Stossstangen und Radkappen
 const BLUE = 0x7ac3e1, GREY = 0x2b2e39, TRIM = 0x11131b, INNER = 0x0a0c12, GOLD = '#f2c230';
 const ZF = -1.19, ZR = 1.21, RY = .3, ARCH = .345;
 const SHAPE = { col: BLUE, ZF, ZR, RY, ARCH, hump: 0, drop: .02,
@@ -83,9 +83,9 @@ export function buildKing() {
   finish();
 
   // Schriften
-  const round = '"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Varela Round",Arial,sans-serif', plate = () => label('KING 0', .36, .11, '#14161f', '#f4f4ee', 'bold 58px sans-serif');
+  const round = '"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Varela Round",Arial,sans-serif', plate = () => label('峠 19-93', .36, .11, '#14161f', '#f4f4ee', 'bold 58px sans-serif');
   { const p = back(0, .77, .02); put(plate(), 0, .755, p[2] + .012, 0); const q = front(0, .47, .055); put(plate(), 0, .47, q[2] - .008, Math.PI); put(crown(.085, .066), 0, .885, back(0, .885, .03)[2], 0); const g = up(0, .715, .03); put(crown(.095, .074), 0, .73, g[2] - .02, Math.PI, -.6); }
-  for (const [t, s, w] of [['KingTwing_0', -.4, .26], ['16V BITURBO', .4, .24]]) { const p = back(s, .72, .018); put(label(t, w, .05, '#10141f', null, 'italic 900 38px ' + round), p[0], p[1], p[2] + .006, Math.sign(s) * .1); }
+  for (const [t, s, w] of [['Twingo', -.4, .17], ['16V BITURBO', .4, .24]]) { const p = back(s, .72, .018); put(label(t, w, .05, '#10141f', null, 'italic 900 38px ' + round), p[0], p[1], p[2] + .006, Math.sign(s) * .1); }
   merge(body);
 
   const cap = capTex(), wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .708, RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .1, n: 7, b: .02, face: 0xc9cfdc, edge: 0x5a6072, lip: 0xc9cfdc, hub: 0xf2c230 }), .009, false, .5);

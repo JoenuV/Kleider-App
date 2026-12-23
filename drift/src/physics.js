@@ -11,9 +11,11 @@ export const CARS = [
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
   { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
-  // absichtlich viel zu stark
-  { id: 'king', box: [1.72, .86], name: 'KingTwing_0', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
-    top: 78, acc: 26, grip: 17, slide: 30, angle: 0.74, wet: 1, brake: 32, stats: [10, 10, 10, 10] },
+  // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
+  { id: 'king', box: [1.72, .86], name: 'Twingo', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
+    top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },
+  { id: 'miata', box: [1.98, .88], name: 'Miataaaaaaa', kind: 'Open-top roadster', note: 'Good at everything, bad at nothing.',
+    top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
 ];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -53,7 +55,7 @@ export function step(c, input, dt) {
 
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
   const lat = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
-  let rate = (lat * w) / Math.max(c.v, 9);
+  let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
   c.phi += (rate + c.k * c.v * 0.36) * dt;
 
@@ -62,6 +64,11 @@ export function step(c, input, dt) {
   const top = c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0);
   let a = spec.acc * (c.boost > 0 ? 1.7 : 1) * (1 - (c.v / top) ** 2);
   if (c.drift) a = Math.max(a, -5) - 1.2;
+  if (spec.line) { // Fahrhilfe: schaut etwa eine Sekunde voraus
+    let k = 0; for (let i = 0; i < 6; i++) k = Math.max(k, Math.abs(track.at(c.s + c.v * i * 0.2).k));
+    const safe = Math.sqrt((spec.slide * spec.line * w) / Math.max(k * 0.64, 1e-4));
+    if (c.v > safe) a = Math.min(a, -Math.min(spec.brake, (c.v - safe) * 5));
+  }
   if (input.brake) a = -(spec.brake ?? 17) * w;
   c.v = Math.max(0, c.v + a * dt);
 

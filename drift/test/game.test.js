@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
 import { CARS, newCar, step, newRun, score, reach } from '../src/physics.js';
 import { makeBot } from './bot.js';
+import { drive } from './human.mjs';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -34,4 +35,9 @@ test('Strecke kreuzt sich nicht und bleibt fahrbar', () => {
     const t = new Track(s); t.ensure(8000);
     for (const n of t.nodes) { assert.ok(Math.abs(n.a) < 1.45); assert.ok(Math.abs(n.k) < 1 / 28, 'Radius ' + 1 / n.k); }
   }
+});
+test('Fahrgefühl: Twingo beherrschbar und klar schneller, Miata in der Mitte', () => {
+  const r = Object.fromEntries(CARS.map((s) => [s.id, drive(s)])); console.log(JSON.stringify(r));
+  assert.ok(r.king.aufprallProKm < .3, 'Twingo knallt zu oft in die Wand'); assert.ok(r.king.schnitt > r.oni.schnitt * 1.2);
+  assert.ok(r.miata.schnitt > r.hachi.schnitt && r.miata.schnitt < r.oni.schnitt); assert.ok(r.miata.aufprallProKm < .3);
 });

@@ -227,4 +227,4 @@ function boot() {
   addEventListener('resize', resize); resize(); garage(); requestAnimationFrame(frame);
 }
 try { boot(); } catch (e) { console.error(e); document.body.dataset.mode = 'fail'; }
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.top === window) navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
