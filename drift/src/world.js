@@ -5,6 +5,7 @@ import { cityTex, buildCity } from './city.js';
 import { GATE } from './physics.js';
 
 const SEG = 30; // Knoten je Abschnitt
+export const BACK = 330; // Sichtweite nach hinten, wenn die Kamera das Auto von vorn zeigt
 
 // Bäume und Schilder werden als Tuschezeichnung in einen Atlas gemalt.
 function atlas() {
@@ -49,10 +50,10 @@ export class World {
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas()) };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (track.city) this.m.city ??= cityMat(cityTex()); this.update(0, 99); }
+  reset(track) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (track.city) this.m.city ??= cityMat(cityTex()); this.update(0, 99, BACK); }
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
-  update(s, budget = 1) {
-    const L = SEG * STEP, a = Math.max(0, Math.floor((s - 25) / L)), b = Math.floor((s + 330) / L);
+  update(s, budget = 1, back = 25) { // back: so weit bleibt die Strasse hinter dem Auto stehen
+    const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L);
     this.track.ensure((b + 2) * L);
     for (const [k, g] of this.chunks) if (k < a || k > b) { this.drop(g); this.chunks.delete(k); }
     for (let k = a; k <= b && budget > 0; k++) if (!this.chunks.has(k)) { const g = this.build(k); this.chunks.set(k, g); this.scene.add(g); budget--; }
@@ -69,7 +70,7 @@ export class World {
     const flat = (s) => (T.city ? Math.min(1, Math.max(.04, (T.city - s) / 90)) : 1), hill = (n, d, h) => pt(n, d, h > 0 ? 2.6 + (h - 2.6) * flat(n.i * STEP) : h * flat(n.i * STEP));
     const blue = [.36, .42, .56], hi = [.55, .62, .76], ink = [.02, .025, .05];
     for (let i = i0; i < i0 + SEG; i++) {
-      const p = T.nodes[i], q = T.nodes[i + 1], s = i * STEP, e = s + STEP;
+      const p = T.node(i), q = T.node(i + 1), s = i * STEP, e = s + STEP;
       p.i = i; q.i = i + 1;
       const slope = (B, d0, h0, d1, h1) => B.quad(hill(p, d0, h0), hill(p, d1, h1), hill(q, d1, h1), hill(q, d0, h0));
       const strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
@@ -90,16 +91,16 @@ export class World {
     const tint = () => { const v = .8 + r() * .5; return [v, v, v * (.9 + r() * .2)]; };
     const cell = (c) => (r() < .5 ? [c / 4 + .002, (c + 1) / 4 - .002] : [(c + 1) / 4 - .002, c / 4 + .002]);
     for (let j = 0; j < 40; j++) { // Bergwald
-      const n = T.nodes[i0 + ((r() * SEG) | 0)], t = r(), d = W + 3.5 + t * 20, h = d < W + 8 ? 2.6 + (d - W - .8) * .6 : 7 + (d - W - 8) * .85, z = 8 + r() * 6;
+      const n = T.node(i0 + ((r() * SEG) | 0)), t = r(), d = W + 3.5 + t * 20, h = d < W + 8 ? 2.6 + (d - W - .8) * .6 : 7 + (d - W - 8) * .85, z = 8 + r() * 6;
       board(n, d, h - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint());
     }
-    for (let j = 0; j < 26; j++) { const n = T.nodes[i0 + ((r() * SEG) | 0)], z = 3 + r() * 2; board(n, W + 1.6 + r() * 2, 2.3, z, z * .9, cell(2), -.3, tint()); }
+    for (let j = 0; j < 26; j++) { const n = T.node(i0 + ((r() * SEG) | 0)), z = 3 + r() * 2; board(n, W + 1.6 + r() * 2, 2.3, z, z * .9, cell(2), -.3, tint()); }
     for (let j = 0; j < 24; j++) { // Talseite, Kronen unterhalb der Strasse
-      const n = T.nodes[i0 + ((r() * SEG) | 0)], d = -W - 3.2 - r() * 16, z = 7 + r() * 4; board(n, d, d * .78 + 3 - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint());
+      const n = T.node(i0 + ((r() * SEG) | 0)), d = -W - 3.2 - r() * 16, z = 7 + r() * 4; board(n, d, d * .78 + 3 - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint());
     }
-    for (let j = 0; j < 14; j++) { const n = T.nodes[i0 + ((r() * SEG) | 0)], z = 2 + r() * 1.4; board(n, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
+    for (let j = 0; j < 14; j++) { const n = T.node(i0 + ((r() * SEG) | 0)), z = 2 + r() * 1.4; board(n, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
     for (const c of T.corners) if (c.radius < 82 && c.end > i0 * STEP && c.s < (i0 + SEG) * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
-      const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; const n = T.nodes[i], u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745];
+      const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; const n = T.node(i), u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745];
       board(n, c.dir > 0 ? -W - .5 : W - .12, c.dir > 0 ? .95 : 1, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
     }
     const G = new THREE.Group();

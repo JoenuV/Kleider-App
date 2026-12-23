@@ -73,6 +73,16 @@ export class Track {
       this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75);
     }
   }
+  // Knoten i, auch hinter dem Start: dort kommt die Strasse in einem weiten Bogen vom Berg herunter (nur zum Anschauen)
+  node(i) {
+    if (i >= 0) return this.nodes[i];
+    const B = this.behind ??= [this.nodes[0]];
+    while (B.length <= -i) {
+      const n = B[B.length - 1], d = B.length * STEP, k = d > 50 && d < 200 ? Math.min(1, (d - 50) / 20, (200 - d) / 20) / 130 : 0, a = n.a - k * STEP, m = (n.a + a) / 2;
+      B.push({ x: n.x - Math.sin(m) * STEP, y: n.y + 0.055 * STEP, z: n.z + Math.cos(m) * STEP, a, k });
+    }
+    return B[-i];
+  }
   at(s) {
     const f = Math.max(0, s / STEP), i = Math.min(this.nodes.length - 2, f | 0), t = f - i;
     const p = this.nodes[i], q = this.nodes[i + 1], l = (u, v) => u + (v - u) * t;

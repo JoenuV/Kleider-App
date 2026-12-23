@@ -58,3 +58,10 @@ test('Rennen: beide kommen an, bleiben auf der Strasse, es ist knapp und beide k
   }
   console.log('Siege', wins, 'von', n); assert.ok(wins > n * .3 && wins < n * .85);
 });
+test('Hinter dem Start geht die Strasse nahtlos weiter und kreuzt die Strecke nicht', () => {
+  for (let s = 0; s < 40; s++) {
+    const t = new Track(s, s % 2 === 0); t.ensure(1200);
+    for (let i = -170; i < 0; i++) { const a = t.node(i), b = t.node(i + 1); assert.ok(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 2) < .01 && Math.abs(a.a - b.a) < .02); }
+    for (let i = -170; i < -20; i += 5) for (let j = 0; j < 600; j += 5) { const a = t.node(i), b = t.nodes[j]; assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 30); }
+  }
+});
