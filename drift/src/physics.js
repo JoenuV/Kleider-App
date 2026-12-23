@@ -3,13 +3,13 @@ import { HALF_W } from './track.js';
 // Werte in SI. grip/slide = Querbeschleunigung im Griff bzw. im Drift.
 // stats: 1-10 für die Anzeige in der Garage.
 export const CARS = [
-  { id: 'hachi', name: 'Hachi', kind: 'Light rear-drive hatch', note: 'Friendly and nimble. The one to start with.',
+  { id: 'hachi', box: [2.1, .88], name: 'Hachi', kind: 'Light rear-drive hatch', note: 'Friendly and nimble. The one to start with.',
     top: 45, acc: 9.5, grip: 9.6, slide: 19.5, angle: 0.62, wet: 0.8, stats: [5, 5, 7, 7] },
-  { id: 'kaze', name: 'Kaze', kind: 'Rotary sports car', note: 'Huge angles, big points, little grip.',
+  { id: 'kaze', box: [2.1, .93], name: 'Kaze', kind: 'Rotary sports car', note: 'Huge angles, big points, little grip.',
     top: 48, acc: 10.5, grip: 8.2, slide: 20.5, angle: 0.8, wet: 0.7, stats: [7, 7, 4, 10] },
-  { id: 'oni', name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
+  { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
-  { id: 'yuki', name: 'Yuki', kind: 'All-wheel-drive sedan', note: 'Glued to the road, even in the rain.',
+  { id: 'yuki', box: [2.23, .93], name: 'Yuki', kind: 'All-wheel-drive sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
 ];
 
@@ -20,7 +20,7 @@ const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 export function newCar(track, spec, wet) {
   const p = track.at(6);
   return { track, spec, wet, x: p.x, y: p.y, z: p.z, phi: 0, beta: 0, v: 0, s: 6, d: 0, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0 };
+    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0 };
 }
 
 export function step(c, input, dt) {
@@ -66,20 +66,36 @@ export function step(c, input, dt) {
   c.z -= Math.cos(c.phi) * c.v * dt;
   project(c);
 
-  // Leitplanke und Mauer
-  const lim = HALF_W - 0.95, p = track.at(c.s);
-  if (Math.abs(c.d) > lim) {
-    const side = Math.sign(c.d), rel = c.phi - p.a;
-    const over = c.d - side * lim;
-    c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d = side * lim;
-    if (rel * side > 0) {
+  // Leitplanke und Mauer: gerechnet wird mit den vier Ecken des gedrehten Autos
+  const p = track.at(c.s); c.touch = 0;
+  const push = () => {
+    const e = reach(c, p), over = e.right > WALL ? e.right - WALL : e.left < -WALL ? e.left + WALL : 0;
+    c.gap = over ? 0 : WALL - Math.max(e.right, -e.left);
+    if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; c.touch = Math.sign(over); c.touchAt = over > 0 ? e.rightAt : e.leftAt; }
+  };
+  push();
+  if (c.touch) {
+    const rel = c.phi - p.a;
+    if (rel * c.touch > 0) {
       const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel)));
       c.phi = p.a - rel * 0.25;
       c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
       if (impact > 2.2) { c.hit = impact; c.drift = 0; c.boost = 0; c.beta *= 0.3; }
-    }
+      push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
+    } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
   c.k = p.k; c.y = p.y;
+}
+
+// Wie weit die Ecken des Autos nach links/rechts reichen (d-Koordinate), samt Krümmung der Strasse
+export const WALL = HALF_W - 0.06;
+export function reach(c, p) {
+  const [L, W] = c.spec.box, h = c.phi + c.beta - p.a, sin = Math.sin(h), cos = Math.cos(h), r = { right: -99, left: 99, rightAt: 0, leftAt: 0 };
+  for (const l of [-L, 0, L]) for (const w of [-W, W]) {
+    const along = l * cos - w * sin, d = c.d + l * sin + w * cos - (p.k * along * along) / 2;
+    if (d > r.right) { r.right = d; r.rightAt = along; } if (d < r.left) { r.left = d; r.leftAt = along; }
+  }
+  return r;
 }
 
 function project(c) {
@@ -103,7 +119,7 @@ export function score(run, c, dt) {
     const m = Math.min(8, 1 + Math.floor(run.held / 1.5));
     if (m > run.mult) ev.push('mult');
     run.mult = m;
-    const near = HALF_W - 0.95 - Math.abs(c.d) < 1 ? 1.5 : 1;
+    const near = c.gap < 0.9 ? 1.5 : 1;
     run.chain += c.v * Math.abs(c.beta) * 9 * near * (run.wet ? 1.25 : 1) * dt;
   } else if (run.chain && (run.chainT -= dt) <= 0) {
     const pts = Math.round(run.chain * run.mult);

@@ -1,20 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
-import { CARS, newCar, step, newRun, score } from '../src/physics.js';
+import { CARS, newCar, step, newRun, score, reach } from '../src/physics.js';
 import { makeBot } from './bot.js';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
-  let hits = 0, driftT = 0;
+  let worst = -9, hits = 0, driftT = 0;
   while (!run.over && run.t < max) {
     track.ensure(c.s + 400);
     step(c, input(c), 1 / 120); score(run, c, 1 / 120);
     if (c.hit) hits++;
+    const e = reach(c, track.at(c.s)); worst = Math.max(worst, e.right - HALF_W, -HALF_W - e.left);
     if (c.drift) driftT += 1 / 120;
     assert.ok(Number.isFinite(c.x + c.z + c.v + c.s) && Math.abs(c.d) <= HALF_W);
   }
-  return { hits, m: Math.round(c.s), t: Math.round(run.t), score: run.score, driftT: Math.round(driftT), top: Math.round(run.top * 3.6), gates: run.gates };
+  assert.ok(worst < 0.05, 'Karosserie in der Wand: ' + worst.toFixed(2)); return { worst: +worst.toFixed(3), hits, m: Math.round(c.s), t: Math.round(run.t), score: run.score, driftT: Math.round(driftT), top: Math.round(run.top * 3.6), gates: run.gates };
 }
 
 test('jedes Auto schafft die Strecke, trocken und nass', () => {

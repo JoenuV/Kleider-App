@@ -41,7 +41,12 @@ export function buildKaze() {
   // Front: Lufteinlass, Bremsluft, Leuchten
   strip(false, -.36, .36, (s) => .2 + .06 * (s / .36) ** 4, (s) => .322 - .035 * (s / .36) ** 2, .006, basic(INNER), 16); strip(false, -.3, .3, () => .255, () => .262, .009, basic(0x39405a), 10);
   for (const x of X2) {
-    pill(false, x, .47, .68, .235, .325, .006, basic(INNER), .18); pill(false, x, .5, .86, .425, .507, .006, gloss, .3); pill(false, x, .53, .67, .441, .491, .01, clear, .4); pill(false, x, .69, .82, .441, .491, .01, amber, .4);
+    const disc = (s0, y0, a, b, off, m) => { const q = [], P = (t, r) => skin(Math.abs(s0 + Math.cos(t) * a * r), y0 + Math.sin(t) * b * r, x, off); for (let i = 0; i < 24; i++) q.push([P((i / 24) * 6.2832, 1), P(((i + 1) / 24) * 6.2832, 1), P(0, 0), P(0, 0)]); body.add(patch(q, m)); };
+    // Schmale Leuchte in der Stossstange, aussen der Blinker; darunter Bremsluft, im Einlass gelbe Nebellampen
+    pill(false, x, .44, .74, .432, .5, .012, gloss, .22); pill(false, x, .455, .725, .441, .491, .016, basic(0x4a5063), .2); pill(false, x, .465, .6, .447, .485, .02, clear, .25);
+    for (let i = 0; i < 5; i++) strip(false, x * (.615 + i * .021), x * (.622 + i * .021), () => .447, () => .485, .02, basic(0x232734), 1); pill(false, x, .775, .85, .448, .484, .012, amber, .3);
+    strip(false, x * .5, x * .72, (s) => .262, (s) => .318 - .012 * ss(.6, .72, Math.abs(s)), .006, basic(INNER), 14);
+    disc(.3, .262, .05, .046, .02, gloss); disc(.3, .262, .042, .039, .024, basic(0xd9b23a)); disc(.3, .266, .03, .028, .027, basic(0xffe98a));
   }
 
   // Anbauteile
@@ -59,9 +64,14 @@ export function buildKaze() {
   const ex = new Mesh(); pipe(ex, .43, .235, [[.05, 1.7], [.052, 1.95], [.085, 2.02], [.09, 2.2], [.082, 2.205], [.076, 2.19], [.07, 2.05]], 4, 2.1); add(body, ex, .01, false, .8);
 
   // Klappscheinwerfer: im Stand versenkt, beim Losfahren oben
-  const pods = X2.map((x) => { const g = new THREE.Group(), q = new Mesh(), h = dz(-1.42, .62); g.position.set(x * h[0], h[1] - .005, -1.42); const w = .15, L = .3, H = .118, P = (s, y, z) => [s * w, y, z], o = [0, .04, -.15];
-    q.quad(P(-1, 0, 0), P(1, 0, 0), P(.94, H, -L), P(-.94, H, -L), YEL, o); q.quad(P(-1, -.03, -L), P(1, -.03, -L), P(.94, H, -L), P(-.94, H, -L), DARK, o); for (const s of X2) q.tri(P(s, -.03, -L), P(s * .94, H, -L), P(s, 0, 0), DARK, o); add(g, q, .012, true);
-    for (const s of X2) { const l = new THREE.Mesh(new THREE.CircleGeometry(.044, 18), beam), r = new THREE.Mesh(new THREE.CircleGeometry(.053, 18), chrome); for (const [e, k] of [[r, .004], [l, .007]]) { e.rotation.y = Math.PI; e.position.set(s * .066, .066, -L - k); g.add(e); } } body.add(g); return g; });
+  const rr = (w, h, r) => { const s = new THREE.Shape(), a = w / 2, b = h / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.quadraticCurveTo(a, -b, a, -b + r); s.lineTo(a, b - r); s.quadraticCurveTo(a, b, a - r, b); s.lineTo(-a + r, b); s.quadraticCurveTo(-a, b, -a, b - r); s.lineTo(-a, -b + r); s.quadraticCurveTo(-a, -b, -a + r, -b); return new THREE.ShapeGeometry(s, 6); };
+  const pods = X2.map((x) => { // klein und weit vorn: gelber Keildeckel, dunkle Wangen, darunter der rundlich-eckige Scheinwerfer
+    const g = new THREE.Group(), q = new Mesh(), z0 = -1.56, h = dz(z0, .66); g.position.set(x * h[0], h[1] - .01, z0); const w = .118, L = .28, H = .088, P = (s, y, z) => [s * w, y, z], T = (f) => H * (1 - (1 - f) ** 1.5), o = [0, 0, -.16], F = [0, .2, .4, .6, .8, 1], W = (f) => lerp(.5, 1, ss(-.1, .75, f));
+    for (let i = 0; i < F.length - 1; i++) { const a = F[i], b = F[i + 1], A = W(a), B = W(b), t = .014; q.quad(P(-A, T(a), -L * a), P(A, T(a), -L * a), P(B, T(b), -L * b), P(-B, T(b), -L * b), YEL, o); for (const s of X2) { q.quad(P(s * A, T(a) - t, -L * a), P(s * A, T(a), -L * a), P(s * B, T(b), -L * b), P(s * B, T(b) - t, -L * b), YEL, o); const lo = (f) => (f > .9 ? -.035 : -.13); q.quad(P(s * A * .97, lo(a), -L * a), P(s * A * .97, T(a) - t, -L * a), P(s * B * .97, T(b) - t, -L * b), P(s * B * .97, lo(b), -L * b), DARK, o); } }
+    q.quad(P(-.97, -.035, -L), P(.97, -.035, -L), P(.97, H - .012, -L), P(-.97, H - .012, -L), DARK, o); q.quad(P(-.97, -.13, -L + .1), P(.97, -.13, -L + .1), P(.97, -.035, -L), P(-.97, -.035, -L), DARK, o);
+    q.quad(P(-1, H, -L), P(1, H, -L), P(.98, H + .002, -L - .028), P(-.98, H + .002, -L - .028), YEL, o); q.quad(P(-.98, H + .002, -L - .028), P(.98, H + .002, -L - .028), P(.98, H - .012, -L - .024), P(-.98, H - .012, -L - .024), YEL, [0, .08, -.2]); add(g, q, .01, false, .5);
+    for (const [a, b, r, k, m] of [[.196, .108, .03, .003, chrome], [.182, .096, .027, .006, basic(0xffffff)], [.12, .054, .022, .009, beam]]) { const e = new THREE.Mesh(rr(a, b, r), m); e.rotation.y = Math.PI; e.position.set(0, .017, -L - k); g.add(e); }
+    body.add(g); return g; });
 
   // Fugen und kleine Teile
   for (const x of X2) {
@@ -70,9 +80,9 @@ export function buildKaze() {
     seam(curveOf([[-.36, .3], [-.05, .36], [.35, .44], [.6, .52]], 20), .006, fl); // Lichtkante
     seam(curveOf([[-.79, .55], [-.76, .46], [-.79, .34]], 10), .034, fl); // Kiemen hinter dem Rad
     seam([[-1.0, .6], [-.95, .605]], .03, fl); seam(oval(.72, .885, .035, .012), .008, (z, y) => side(z, y, x, .012));
-    seam(curveOf([[-.74, .9], [-1.05, .83], [-1.35, .85], [-1.62, .9]], 20), .007, hd); seam(curveOf([[-1.4, .37], [-1.66, .36], [-1.75, .52], [-1.7, .8], [-1.58, .87], [-1.42, .86], [-1.4, .6], [-1.4, .37]], 40), .008, hd); // Haube, Scheinwerferdeckel
+    seam(curveOf([[-.74, .9], [-1.05, .83], [-1.35, .85], [-1.6, .93]], 20), .007, hd); seam(curveOf([[-1.53, .6], [-1.62, .47], [-1.86, .44], [-1.89, .6], [-1.86, .85], [-1.7, .86], [-1.56, .74], [-1.53, .6]], 40), .008, hd); // Haube, Scheinwerferdeckel
     seam([[-1.12, .54], [-1.12, .66]], .055, hd); seam([[-.8, .14], [-.79, .66]], .018, (z, u) => { const p = hd(z - .06 * (1 - u), u); return [p[0], p[1] + .008, p[2]]; });
-    seam(curveOf([[-1.72, .36], [-1.78, .2], [-1.8, .001]], 12), .008, hd);
+    seam(curveOf([[-1.87, .44], [-1.9, .2], [-1.905, .001]], 12), .008, hd);
     { const q = []; const P = oval(1.72, .5, .06, .026); for (let i = 0; i < P.length - 1; i++) q.push([flank(...P[i], x, .007), flank(...P[i + 1], x, .007), flank(1.72, .5, x, .007), flank(1.72, .5, x, .007)]); body.add(patch(q, deep)); }
     if (x < 0) seam(oval(1.42, .72, .065, .055), .007, fl);
   }
@@ -89,5 +99,5 @@ export function buildKaze() {
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .755 : .772), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .108, n: 6, b: .024, face: 0x9a7a55, edge: 0x4a3a2b, lip: 0xa98b66, hub: 0x23262f }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, lamps: X2.map((x) => new THREE.Vector3(x * .6, .69, 2.08)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.52, 0, k); g.visible = k > .02; } } };
+  return { root, body, wheels, lamps: X2.map((x) => new THREE.Vector3(x * .53, .66, 2.08)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.66, 0, k); g.visible = k > .02; } } };
 }

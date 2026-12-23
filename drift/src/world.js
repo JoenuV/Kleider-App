@@ -108,7 +108,8 @@ export class World {
 function gateTex() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
   x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#e0222b'; for (let i = -1; i < 24; i++) { if (i > 4 && i < 17) continue; x.beginPath(); x.moveTo(i * 48, 128); x.lineTo(i * 48 + 24, 128); x.lineTo(i * 48 + 60, 0); x.lineTo(i * 48 + 36, 0); x.fill(); }
-  x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8); x.font = 'italic 900 92px "Avenir Next Condensed",Impact,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('+ TIME', 540, 70); return new THREE.CanvasTexture(c);
+  x.fillStyle = '#07090f'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8); const t = new THREE.CanvasTexture(c), write = () => { x.fillStyle = '#f4f1ea'; x.fillRect(300, 12, 470, 104); x.fillStyle = '#07090f'; x.font = '104px Nightpass,Impact,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('+ TIME', 535, 103); t.needsUpdate = true; };
+  write(); document.fonts?.load('104px Nightpass', '+ TIME').then(write, () => {}); return t;
 }
 
 export function sky() { // Panorama: Sterne, Mond, Bergketten, Stadtlichter
