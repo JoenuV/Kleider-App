@@ -77,7 +77,7 @@ function boot() {
     else { const q = t * t * t; set(eye, -5 + e * .5, -3, 1.25); set(at3, 0, -.1, port ? 1.35 : 1.05); eye.lerp(cam.position, q); at3.lerp(aim, q); fov = (port ? 60 : 44) + q * (port ? 4 : 6); lean = -.12 * (1 - q); }
     const j = () => (Math.random() - .5) * (imp * .16 + burn * .018); cam.position.copy(eye); cam.position.x += j(); cam.position.y += j(); cam.up.set(c * Math.sin(lean), Math.cos(lean), s * Math.sin(lean)); cam.lookAt(at3); cam.fov = Math.min(105, fov * (1 + imp * .6)); settle();
     if (count > 2 && t > .34 && !flared) { // die Scheinwerfer sind offen: kurz aufblitzen
-      flared = true; snd.hit(3200, .08, .5); cam.updateMatrixWorld(); for (const x of [-.54, .54]) { v3.set(x, .69, -1.88).applyMatrix4(model.root.matrixWorld).project(cam); ink.star((v3.x + 1) / 2 * W(), (1 - v3.y) / 2 * Hh(), near(.3), .4); }
+      flared = true; snd.hit(3200, .08, .5); cam.updateMatrixWorld(); const [ex, ey, ez] = model.eyes ?? [.54, .69, -1.88]; for (const x of [-ex, ex]) { v3.set(x, ey, ez).applyMatrix4(model.root.matrixWorld).project(cam); ink.star((v3.x + 1) / 2 * W(), (1 - v3.y) / 2 * Hh(), near(.3), .4); }
     }
   }
   // Ein Schlag des Countdowns: Zahl, Farbbalken, Blitz, Paukenschlag

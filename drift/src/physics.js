@@ -9,7 +9,7 @@ export const CARS = [
     top: 48, acc: 10.5, grip: 8.2, slide: 20.5, angle: 0.8, wet: 0.7, stats: [7, 7, 4, 10] },
   { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
-  { id: 'yuki', box: [2.23, .93], name: 'Yuki', kind: 'All-wheel-drive sedan', note: 'Glued to the road, even in the rain.',
+  { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
 ];
 
