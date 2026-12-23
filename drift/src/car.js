@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lineMat, INK, GLASS } from './carparts.js';
 import { buildHachi } from './hachi.js';
+import { buildKaze } from './kaze.js';
+import { buildOni } from './oni.js';
 
 // st: Stationen der Karosserie [z, halbe Breite, Oberkante]; cab: Kabine [z vorn, z Dach vorn, z Dach hinten, z hinten, Dachhöhe, halbe Dachbreite]
 const LOOK = {
-  kaze: { body: 0xf0b91f, low: 0x15161c, hood: 0xf0b91f, lampR: 'round', pop: true, wing: .22,
-    st: [[-2.15, .76, .5], [-1.95, .84, .6], [-.7, .87, .82], [.4, .87, .87], [1.6, .86, .92], [2.05, .8, .9], [2.12, .78, .56]], cab: [-.75, .1, .85, 1.7, 1.21, .54], text: '風' },
-  oni: { body: 0x23262f, low: 0x0c0e14, hood: 0x23262f, lampR: 'four', pop: false, wing: .3,
-    st: [[-2.25, .78, .6], [-2.05, .87, .72], [-.7, .9, .88], [.4, .9, .92], [1.5, .9, .97], [2.15, .85, .97], [2.25, .83, .6]], cab: [-.75, .05, .9, 1.65, 1.33, .6], text: '鬼' },
   yuki: { body: 0x2f62c9, low: 0x14306e, hood: 0x2f62c9, lampR: 'wide', pop: false, wing: .33,
     st: [[-2.15, .8, .62], [-1.95, .86, .74], [-.85, .88, .92], [.4, .88, .95], [1.5, .87, .99], [2.12, .84, .99], [2.2, .82, .6]], cab: [-.9, -.2, .85, 1.45, 1.42, .62], text: '雪' },
 };
 
 export function buildCar(id) {
   if (id === 'hachi') return buildHachi();
+  if (id === 'kaze') return buildKaze();
+  if (id === 'oni') return buildOni();
   const L = LOOK[id], root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = new Mesh(), S = L.st, mid = .47, bot = .22;
   for (let i = 0; i < S.length - 1; i++) {
@@ -50,7 +50,6 @@ export function buildCar(id) {
   for (const x of [-1, 1]) d.box(.2, .13, .12, x * (bw + .1), .96, c0 + .42, L.body);
   if (L.pop) for (const x of [-1, 1]) d.box(.36, .15, .2, x * .5, S[1][2] + .13, S[1][0] + .22, L.low);
   if (L.wing) { d.box(wr * 1.94, .045, .28, 0, rear + L.wing, zr - .16, L.body); for (const x of [-1, 1]) d.box(.05, L.wing, .16, x * wr * .7, rear + L.wing / 2, zr - .16, L.low); }
-  if (id === 'oni') for (const x of [-1, 1]) d.box(.22, .05, .4, x * .35, .85, -1.25, INK);
   if (id === 'yuki') d.box(.5, .08, .36, 0, .87, -1.2, L.low, .8);
   add(body, d);
   body.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...back[0], ...back[1]], 3)), lineMat));
@@ -68,7 +67,7 @@ export function buildCar(id) {
   }
   const plate = label('峠 08-15', .4, .2, '#151a14', '#e9e6c8', 'bold 74px sans-serif'); plate.position.set(0, .53, lz + .012); body.add(plate);
   for (const x of [-1, 1]) {
-    const dark = id === 'oni', t = label(L.text, 1, .3, dark ? '#e8313a' : id === 'yuki' ? '#f4f1ea' : '#10131c', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif');
+    const t = label(L.text, 1, .3, '#f4f1ea', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif');
     t.position.set(x * (tw + .02), .66, -.1); t.rotation.y = (x * Math.PI) / 2; body.add(t);
   }
   const wheels = [];

@@ -1,11 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Mesh, add, label, INK } from './carparts.js';
+import { Mesh, add, label, INK, lerp, curve, wrap, cuts, band, patch, lens, basic, paint, poly, base, wheel, merge } from './carparts.js';
 // Hachi im Detail: leichtes 80er-Fliessheck in Weiss/Schwarz. Masse in Metern, vorn ist -z.
 const WHITE = 0xeceef4, STRIP = 0xd3d7e2, LOW = 0x12151e, TRIM = 0x0c0e15, RUBBER = 0x080a10;
 const ZF = -1.24, ZR = 1.16, RY = .3, ARCH = .365, SILL = .2;
-const lerp = (a, b, t) => a + (b - a) * t;
-const curve = (pts) => (z) => { if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (z - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0])); return pts.at(-1)[1]; };
 // Silhouette: halbe Breite, Schulterhöhe, Wölbung der Deckflächen
 const wid = curve([[-2, .73], [-1.88, .77], [-1.6, .797], [-1.2, .81], [0, .8125], [1.2, .81], [1.6, .797], [1.86, .775], [1.95, .745], [2.02, .69]]);
 const top = curve([[-2, .655], [-1.9, .685], [-1.5, .745], [-1, .815], [-.7, .855], [-.3, .878], [.6, .893], [1.3, .9], [1.62, .9], [1.8, .872], [1.98, .795], [2.02, .785]]);
@@ -24,29 +21,6 @@ function cabP(t, u, off = 0) {
   const e = .01, i = Math.floor(t - 1e-6), t0 = Math.max(i, t - e), t1 = Math.min(i + 1, t + e), n = at(t1, u).sub(at(t0, u)).cross(at(t, u + e).sub(at(t, u - e))).normalize(); if (n.y < 0) n.negate(); return p.addScaledVector(n, off).toArray();
 }
 
-// Um die Ecke laufender Pfad (Stossstangen, Leuchtenband); s = Bogenlänge ab Wagenmitte
-function wrap(pts) {
-  const full = [...pts.slice(1).reverse().map(([x, z]) => [-x, z]), ...pts], d = [0]; for (let i = 1; i < full.length; i++) d.push(d[i - 1] + Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]));
-  const mid = d[pts.length - 1], sg = Math.sign(pts[0][1]);
-  const nor = full.map((_, i) => { const a = full[Math.max(0, i - 1)], b = full[Math.min(full.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * sg, (b[0] - a[0]) / l * sg]; });
-  const P = (s, y, off = 0) => { const q = Math.min(d.at(-1), Math.max(0, s + mid)); let i = 1; while (i < d.length - 1 && d[i] < q) i++; const f = (q - d[i - 1]) / (d[i] - d[i - 1]), v = (k) => lerp(full[i - 1][k], full[i][k], f), n = (k) => lerp(nor[i - 1][k], nor[i][k], f); return [v(0) + n(0) * off, y, v(1) + n(1) * off]; };
-  return { P, S: d.map((v) => v - mid) };
-}
-const cuts = (S, a, b) => [a, ...S.filter((s) => s > a + .004 && s < b - .004), b];
-function band(m, w, y0, o0, y1, o1, col, a = w.S[0], b = w.S.at(-1), flatTop = false) {
-  const C = cuts(w.S, a, b); for (let i = 0; i < C.length - 1; i++) { const q = [w.P(C[i], y0, o0), w.P(C[i + 1], y0, o0), w.P(C[i + 1], y1, o1), w.P(C[i], y1, o1)]; m.quad(...q, col, flatTop ? [q[0][0], y0 - flatTop, q[0][2]] : [0, (y0 + y1) / 2, 0]); }
-}
-// Fläche mit eigenem Material (Leuchten, Glas), uv je Ecke
-function patch(quads, mat, uvs) {
-  const p = [], u = []; quads.forEach((q, k) => { const w = uvs ? uvs[k] : [[0, 0], [1, 0], [1, 1], [0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { p.push(...q[i]); u.push(...w[i]); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); return new THREE.Mesh(g, mat);
-}
-const lens = (w, a, b, y0, y1, off, mat) => { const C = cuts(w.S, a, b); return patch(C.slice(1).map((c, i) => [w.P(C[i], y0, off), w.P(c, y0, off), w.P(c, y1, off), w.P(C[i], y1, off)]), mat); };
-const basic = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
-
-function paint(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); }
-const poly = (x, col, ...p) => { x.fillStyle = col; x.beginPath(); for (const q of p) x.lineTo(...q); x.fill(); };
-const base = (x, w, h, a, b) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h); };
 const rearGlass = () => paint(512, 384, (x, w, h) => { // Sitze, Reflexe, Heizdrähte
   base(x, w, h, '#1b2640', '#0b0f1a'); poly(x, '#2b3a5c', [96, 0], [250, 0], [210, 120], [70, 120]); poly(x, '#2b3a5c', [290, 0], [420, 0], [446, 120], [300, 120]);
   x.fillStyle = '#080b13'; for (const cx of [150, 362]) { x.beginPath(); x.roundRect(cx - 34, 62, 68, 46, 14); x.fill(); x.beginPath(); x.roundRect(cx - 62, 100, 124, 190, 26); x.fill(); } x.fillRect(0, 236, w, 150);
@@ -59,21 +33,6 @@ const sideGlass = (driver) => paint(384, 192, (x, w, h) => { base(x, w, h, '#263
   if (driver) { x.fillStyle = '#2a2430'; x.beginPath(); x.ellipse(232, 76, 27, 33, 0, 0, 7); x.fill(); x.fillStyle = '#c99d82'; x.beginPath(); x.ellipse(219, 86, 15, 21, 0, 0, 7); x.fill(); x.fillStyle = '#5c6a88'; x.beginPath(); x.roundRect(190, 110, 92, 90, 24); x.fill(); x.strokeStyle = '#c99d82'; x.lineWidth = 13; x.lineCap = 'round'; x.beginPath(); x.moveTo(196, 136); x.lineTo(134, 126); x.stroke(); }
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(124, 142, 11, 38, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.26)', [250, 0], [300, 0], [190, 192], [120, 192]); });
 const quarterGlass = () => paint(256, 128, (x, w, h) => { base(x, w, h, '#1d2946', '#0b101d'); poly(x, 'rgba(160,188,240,.34)', [10, 34], [18, 26], [150, 74], [142, 84]); x.fillStyle = '#070a12'; x.beginPath(); x.roundRect(30, 74, 110, 70, 16); x.fill(); });
-
-function wheel(side) { // Achtspeichenfelge mit tiefem Bett, side = Aussenseite
-  const m = new Mesh(), N = 28, R = .3, W = .098, ring = (list, o) => { for (let i = 0; i < N; i++) { const a = (i / N) * 6.28319, b = ((i + 1) / N) * 6.28319, P = ([x, r], t) => [side * x, Math.sin(t) * r, Math.cos(t) * r]; for (let k = 0; k < list.length - 1; k++) m.quad(P(list[k], a), P(list[k + 1], a), P(list[k + 1], b), P(list[k], b), list[k][2], o(list[k], list[k + 1], a)); } };
-  const out = () => [0, 0, 0], inn = (p, q, a) => [side * (p[0] - .3), Math.sin(a) * (p[1] + .3), Math.cos(a) * (p[1] + .3)];
-  ring([[-W, .2, 0x0d0f16], [-W, .272, 0x12141c], [-W + .02, .296, 0x171a23], [0, R, 0x171a23], [W - .02, .296, 0x12141c], [W, .272, 0x12141c], [W + .004, .232, 0x0b0d13], [W + .002, .222]], out);
-  ring([[W + .008, .224, 0x8d94a6], [W + .008, .206, 0x5a6072], [W - .03, .196, 0x2b2f3c], [W - .055, .186]], inn);
-  ring([[W - .056, .19, 0x0a0c12], [W - .056, .15, 0x4a4f5e], [W - .056, .06, 0x0a0c12], [W - .056, .001]], () => [-side, 0, 0]); // Bremsscheibe
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 6.28319, P = (x, r, t) => [side * x, Math.sin(a) * r + Math.cos(a) * t, Math.cos(a) * r - Math.sin(a) * t], r0 = .045, r1 = .2, x0 = W - .004, x1 = W - .022, o = P(.02, .12, 0);
-    m.quad(P(x0, r0, -.017), P(x0, r0, .017), P(x1, r1, .021), P(x1, r1, -.021), 0x7a8194, o);
-    for (const s of [-1, 1]) m.quad(P(x0, r0, s * .017), P(x1, r1, s * .021), P(x1 - .03, r1, s * .03), P(x0 - .03, r0, s * .024), 0x343947, o);
-  }
-  ring([[W + .002, .05, 0x7a8194], [W + .006, .034, 0xc3202b], [W + .012, .024, 0xc3202b], [W + .012, .001]], () => [-side, 0, 0]);
-  return m;
-}
 
 export function buildHachi() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -189,9 +148,7 @@ export function buildHachi() {
   const fp = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); fp.rotation.y = Math.PI; fp.position.set(0, .38, -2.133); body.add(fp);
   for (const x of [-1, 1]) { const q = label('夜走り', .6, .18, '#10131c', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'); q.position.set(x * .814, .69, -.1); q.rotation.y = (x * Math.PI) / 2; q.rotation.order = 'YXZ'; q.rotation.x = -.06; body.add(q); }
 
-  // Flächen mit gleichem Material zusammenfassen: deutlich weniger Zeichenaufrufe auf dem Handy
-  const groups = new Map(); for (const o of [...body.children]) if (o.material.isMeshBasicMaterial && !o.material.transparent && o.geometry.attributes.uv && !o.geometry.index) { body.remove(o); groups.set(o.material, [...(groups.get(o.material) || []), o.geometry]); }
-  for (const [mat, g] of groups) body.add(new THREE.Mesh(mergeGeometries(g), mat));
+  merge(body);
 
   const wheels = [];
   for (const z of [ZF, ZR]) for (const x of [-1, 1]) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * .7, RY, z); st.add(sp); add(sp, wheel(x), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }

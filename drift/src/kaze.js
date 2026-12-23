@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+import { Mesh, add, label, lerp, smooth, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
+import { shell, range, ss, X2 } from './shell.js';
+// Kaze im Detail: runder 90er-Sportwagen in Gelb
+const YEL = 0xf5bd18, DARK = 0x10121a, INNER = 0x0a0c12;
+const ZF = -1.26, ZR = 1.17, RY = .315, ARCH = .347;
+const SHAPE = { col: YEL, ZF, ZR, RY, ARCH, hump: .022,
+  outline: [[0, -2.13], [.3, -2.112], [.53, -2.035], [.69, -1.91], [.795, -1.73], [.85, -1.5], [.872, -1.25], [.858, -.85], [.838, -.4], [.838, .1], [.858, .6], [.888, 1.15], [.884, 1.5], [.85, 1.78], [.765, 1.97], [.59, 2.075], [.31, 2.12], [0, 2.132]],
+  shoulder: [[-2.13, .52], [-2.0, .55], [-1.8, .605], [-1.5, .68], [-1.25, .715], [-.85, .735], [-.4, .765], [.1, .8], [.6, .84], [1.15, .872], [1.5, .872], [1.8, .85], [2.0, .825], [2.132, .81]],
+  middle: [[-2.13, .52], [-1.9, .59], [-1.5, .678], [-1, .755], [-.75, .79], [0, .81], [1, .89], [1.6, .895], [1.9, .865], [2.132, .81]],
+  sill: [[-2.13, .185], [-1.7, .17], [-.9, .16], [.8, .16], [1.7, .19], [2, .235], [2.132, .24]],
+  inset: [[0, .06], [.12, .024], [.3, .004], [.5, 0], [.68, .012], [.82, .042], [.92, .08], [1, .14]],
+  tuck: [[-2.13, 1.35], [-1.6, 1], [1.8, 1], [2.05, .62], [2.132, .6]],
+  cabin: [[-.68, .772, .69, .02, -.2], [-.12, 1.085, .575, .045, -.09], [.12, 1.142, .545, .052, 0], [.42, 1.145, .54, .055, 0], [.72, 1.1, .55, .062, .02], [1.12, .985, .58, .062, .06], [1.56, .868, .62, .03, .08]] }; // Dachkante [z, y, halbe Breite, Wölbung, Bogen]
+
+const hatch = () => paint(512, 384, (x, w, h) => { base(x, w, h, '#1a2440', '#080b14'); x.fillStyle = '#070910'; for (const cx of [165, 347]) { x.beginPath(); x.roundRect(cx - 36, 56, 72, 54, 18); x.fill(); x.beginPath(); x.roundRect(cx - 60, 96, 120, 150, 30); x.fill(); } x.fillRect(0, 214, w, 200);
+  poly(x, 'rgba(150,178,232,.34)', [330, 0], [420, 0], [512, 170], [512, 300]); poly(x, 'rgba(150,178,232,.18)', [286, 0], [304, 0], [500, 384], [470, 384]); x.strokeStyle = 'rgba(96,120,170,.28)'; x.lineWidth = 2; for (let y = 130; y < 370; y += 26) { x.beginPath(); x.moveTo(20, y); x.lineTo(w - 20, y); x.stroke(); } });
+const screen = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#33456d', '#10172a'); x.fillStyle = '#0a0e18'; for (const cx of [140, 372]) { x.beginPath(); x.roundRect(cx - 52, 80, 104, 180, 34); x.fill(); } x.beginPath(); x.ellipse(140, 226, 60, 34, 0, 0, 7); x.lineWidth = 9; x.strokeStyle = '#05070c'; x.stroke(); x.fillStyle = '#0a0d16'; x.fillRect(0, 0, w, 44); poly(x, 'rgba(160,188,240,.36)', [330, 44], [392, 44], [290, 256], [206, 256]); poly(x, 'rgba(160,188,240,.2)', [420, 44], [438, 44], [336, 256], [316, 256]); });
+const window_ = (driver) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', '#0d1322'); x.fillStyle = '#070a12'; x.beginPath(); x.roundRect(226, 54, 66, 150, 24); x.fill();
+  if (driver) { x.fillStyle = '#1d1a22'; x.beginPath(); x.ellipse(200, 82, 25, 31, 0, 0, 7); x.fill(); x.fillStyle = '#c99d82'; x.beginPath(); x.ellipse(188, 91, 14, 20, 0, 0, 7); x.fill(); x.fillStyle = '#8d3038'; x.beginPath(); x.roundRect(160, 114, 86, 90, 24); x.fill(); x.strokeStyle = '#c99d82'; x.lineWidth = 12; x.lineCap = 'round'; x.beginPath(); x.moveTo(166, 146); x.lineTo(112, 140); x.stroke(); }
+  x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(104, 152, 10, 32, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [214, 0], [262, 0], [150, 192], [84, 192]); x.fillStyle = '#080a10'; x.fillRect(292, 0, 13, h); });
+const lampTex = (on) => paint(256, 128, (x, w, h) => { // Rauchglas mit runden Leuchten
+  x.fillStyle = '#0c0a10'; x.fillRect(0, 0, w, h); for (const [cx, r] of [[74, 47], [176, 47]]) { x.fillStyle = on ? '#6e0f18' : '#3d0c13'; x.beginPath(); x.arc(cx, 66, r, 0, 7); x.fill(); x.fillStyle = on ? '#ff2b2b' : '#c01f26'; x.beginPath(); x.arc(cx, 66, r * .8, 0, 7); x.fill(); x.fillStyle = on ? '#fff0b0' : '#ff8f4a'; for (let i = 0; i < 9; i++) { const a = (i / 8) * 6.283, q = i === 8 ? 0 : r * .5; x.beginPath(); x.arc(cx + Math.cos(a) * q, 66 + Math.sin(a) * q, r * .13, 0, 7); x.fill(); } } poly(x, 'rgba(190,205,245,.22)', [0, 0], [256, 0], [256, 20], [0, 34]); });
+
+export function buildKaze() {
+  const S = shell(SHAPE), { root, body, lines, LEN, skin, flank, dz, roof, side, pane, strip, pill, seam, curveOf, oval, glass, grow, slab, mirror, pipe, put, back, finish, rub } = S;
+  const gloss = basic(DARK), amber = basic(0xe2701c), clear = basic(0xc3cde2), chrome = basic(0x9aa3b8), deep = basic(0x6d0f18), beam = basic(0xfff3b0);
+  pane(.06, .99, .95, .1, rub, .005, false); pane(.12, .95, .91, .12, screen(), .009, false);
+  pane(3.86, 5.93, .95, .26, rub, .005, true); pane(3.95, 5.84, .91, .28, hatch(), .009, true);
+  const WIN = [[-.47, .802], [-.32, .888], [-.14, .982], [.04, 1.046], [.22, 1.076], [.42, 1.072], [.6, 1.026], [.74, .955], [.81, .905], [.79, .876], [.6, .862], [.2, .832], [-.2, .81]];
+  const wc = [.2, .94], box = [-.47, .8, 1.28, .28]; for (const x of X2) { glass(grow(WIN, wc, .038, .024), wc, x, .005, rub, box); glass(WIN, wc, x, .009, window_(x > 0), box); }
+
+  // Heck: durchgehendes schwarzes Band, aussen die grossen Leuchten
+  const end = 1.02, lo = (s) => { const a = Math.abs(s); return lerp(.742, .628, ss(.34, .47, a)) + .06 * ss(.9, end, a); }, hi = (s) => .79 - .05 * ss(.88, end, Math.abs(s));
+  strip(true, -end, end, lo, hi, .007, gloss, 60);
+  const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), a0 = .47, a1 = .93;
+  for (const x of X2) strip(true, x * a0, x * a1, (s) => lo(s) + .012, () => .768, .011, tail, 14, (s, f, l, h) => [x > 0 ? 1 - (Math.abs(s) - a0) / (a1 - a0) : (Math.abs(s) - a0) / (a1 - a0), (lerp(l, h, f) - .64) / .128]);
+  for (const x of X2) { pill(true, x, .43, .69, .468, .518, .006, gloss); pill(true, x, .445, .675, .475, .511, .009, deep); } // Rückstrahler
+  strip(true, -.86, .86, (s) => .242 - .004 * Math.abs(s), (s) => .33 - .05 * ss(.5, .86, Math.abs(s)), .006, basic(INNER), 30); // Diffusor
+  strip(true, -.2, .2, () => .355, () => .545, .004, basic(0xb98a10), 8);
+  // Front: Lufteinlass, Bremsluft, Leuchten
+  strip(false, -.36, .36, (s) => .2 + .06 * (s / .36) ** 4, (s) => .322 - .035 * (s / .36) ** 2, .006, basic(INNER), 16); strip(false, -.3, .3, () => .255, () => .262, .009, basic(0x39405a), 10);
+  for (const x of X2) {
+    pill(false, x, .47, .68, .235, .325, .006, basic(INNER), .18); pill(false, x, .5, .86, .425, .507, .006, gloss, .3); pill(false, x, .53, .67, .441, .491, .01, clear, .4); pill(false, x, .69, .82, .441, .491, .01, amber, .4);
+  }
+
+  // Anbauteile
+  const d = new Mesh(), cf = new Mesh();
+  { const S = range(-1.12, 1.12, 26), P = (off, y) => S.map((s) => { const p = skin(Math.abs(s), .2, Math.sign(s) || 1, off); return [p[0], y + .05 * ss(.75, 1.12, Math.abs(s)), p[2]]; }); slab(cf, P(-.12, .125), P(.085, .118), .024, 0x1b1f2a); } // Kohlefaserlippe
+  for (const x of X2) { const Z = range(ZF + ARCH + .03, ZR - ARCH - .02, 10); slab(cf, Z.map((z) => flank(z, .2, x, -.1).map((v, k) => (k === 1 ? .118 : v))), Z.map((z) => flank(z, .2, x, .035).map((v, k) => (k === 1 ? .112 : v))), .03, 0x1b1f2a); } // Schweller
+  add(body, cf, .008, false, .5);
+  // Heckflügel: Blatt und geschwungene Stützen in einem Zug
+  { const W = [[0, 1.085, 1.87, 2.06], [.3, 1.087, 1.865, 2.062], [.55, 1.095, 1.85, 2.07], [.69, 1.104, 1.82, 2.08], [.76, 1.09, 1.78, 2.085], [.785, 1.04, 1.72, 2.075], [.775, .97, 1.64, 2.05], [.745, .9, 1.54, 2.01], [.705, .845, 1.46, 1.97]], f = [0, 1, 2, 3].map((k) => smooth(W.map((p, i) => [i, p[k]]))), N = range(0, 8, 28);
+    for (const x of X2) for (let i = 0; i < N.length - 1; i++) { const sec = (n) => { const e = .05, tx = f[0](Math.min(8, n + e)) - f[0](Math.max(0, n - e)), ty = f[1](Math.min(8, n + e)) - f[1](Math.max(0, n - e)), l = Math.hypot(tx, ty), nx = -ty / l, ny = tx / l, h = .017 + .008 * ss(3, 6, n), X = f[0](n), Y = f[1](n), a = f[2](n), b = f[3](n), P = (k, z, dy = 0) => [x * (X + nx * h * k), Y + ny * h * k + dy, z]; return [P(0, a), P(1, lerp(a, b, .25)), P(.8, lerp(a, b, .7), .004), P(.2, b, .012), P(-.4, lerp(a, b, .7)), P(-1, lerp(a, b, .25))]; }, A = sec(N[i]), B = sec(N[i + 1]), n2 = (N[i] + N[i + 1]) / 2, o = [x * f[0](n2), f[1](n2), (f[2](n2) + f[3](n2)) / 2]; for (let k = 0; k < 6; k++) d.quad(A[k], B[k], B[(k + 1) % 6], A[(k + 1) % 6], YEL, o); }
+    const S = range(-.78, .78, 20), L = (u, z, h) => { const p = dz(z, u); return [p[0], p[1] + h, p[2]]; }; for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1], o = [0, .7, 1.95]; d.quad(L(a, 1.86, 0), L(b, 1.86, 0), L(b, 2.03, .038), L(a, 2.03, .038), YEL, o); d.quad(L(a, 2.03, .038), L(b, 2.03, .038), L(b, 2.045, .0), L(a, 2.045, .0), YEL, o); } } // Abrisskante
+  // Spiegel
+  for (const x of X2) mirror(d, x, [x * .9, .865, -.4], [.115, .062, .13, .07], [x * .74, .815, -.43]);
+  add(body, d, .012, false, .7);
+  const ex = new Mesh(); pipe(ex, .43, .235, [[.05, 1.7], [.052, 1.95], [.085, 2.02], [.09, 2.2], [.082, 2.205], [.076, 2.19], [.07, 2.05]], 4, 2.1); add(body, ex, .01, false, .8);
+
+  // Klappscheinwerfer: im Stand versenkt, beim Losfahren oben
+  const pods = X2.map((x) => { const g = new THREE.Group(), q = new Mesh(), h = dz(-1.42, .62); g.position.set(x * h[0], h[1] - .005, -1.42); const w = .15, L = .3, H = .118, P = (s, y, z) => [s * w, y, z], o = [0, .04, -.15];
+    q.quad(P(-1, 0, 0), P(1, 0, 0), P(.94, H, -L), P(-.94, H, -L), YEL, o); q.quad(P(-1, -.03, -L), P(1, -.03, -L), P(.94, H, -L), P(-.94, H, -L), DARK, o); for (const s of X2) q.tri(P(s, -.03, -L), P(s * .94, H, -L), P(s, 0, 0), DARK, o); add(g, q, .012, true);
+    for (const s of X2) { const l = new THREE.Mesh(new THREE.CircleGeometry(.044, 18), beam), r = new THREE.Mesh(new THREE.CircleGeometry(.053, 18), chrome); for (const [e, k] of [[r, .004], [l, .007]]) { e.rotation.y = Math.PI; e.position.set(s * .066, .066, -L - k); g.add(e); } } body.add(g); return g; });
+
+  // Fugen und kleine Teile
+  for (const x of X2) {
+    const fl = S.fl(x), hd = S.hd(x);
+    seam(curveOf([[-.5, .752], [-.535, .66], [-.54, .5], [-.5, .34], [-.4, .25], [-.2, .215], [.3, .215], [.5, .27], [.6, .42], [.64, .6], [.66, .8]], 40), .009, fl); // Tür
+    seam(curveOf([[-.36, .3], [-.05, .36], [.35, .44], [.6, .52]], 20), .006, fl); // Lichtkante
+    seam(curveOf([[-.79, .55], [-.76, .46], [-.79, .34]], 10), .034, fl); // Kiemen hinter dem Rad
+    seam([[-1.0, .6], [-.95, .605]], .03, fl); seam(oval(.72, .885, .035, .012), .008, (z, y) => side(z, y, x, .012));
+    seam(curveOf([[-.74, .9], [-1.05, .83], [-1.35, .85], [-1.62, .9]], 20), .007, hd); seam(curveOf([[-1.4, .37], [-1.66, .36], [-1.75, .52], [-1.7, .8], [-1.58, .87], [-1.42, .86], [-1.4, .6], [-1.4, .37]], 40), .008, hd); // Haube, Scheinwerferdeckel
+    seam([[-1.12, .54], [-1.12, .66]], .055, hd); seam([[-.8, .14], [-.79, .66]], .018, (z, u) => { const p = hd(z - .06 * (1 - u), u); return [p[0], p[1] + .008, p[2]]; });
+    seam(curveOf([[-1.72, .36], [-1.78, .2], [-1.8, .001]], 12), .008, hd);
+    { const q = []; const P = oval(1.72, .5, .06, .026); for (let i = 0; i < P.length - 1; i++) q.push([flank(...P[i], x, .007), flank(...P[i + 1], x, .007), flank(1.72, .5, x, .007), flank(1.72, .5, x, .007)]); body.add(patch(q, deep)); }
+    if (x < 0) seam(oval(1.42, .72, .065, .055), .007, fl);
+  }
+  seam([[-1.0, 0], [1.0, 0]], .007, (u, k) => { const s = u * .95, p = skin(LEN - Math.abs(s), .598 + k, Math.sign(s) || 1, .005); return p; });
+  { const a = [.1, 5.8], b = [-.42, 4.95], c = [-.66, 4.7], f = (u, v) => roof(v, u, .017); for (const [p, q, w] of [[a, b, .018], [[-.2, 5.35], c, .03]]) lines.push([f(p[0] - w, p[1]), f(q[0] - w * .6, q[1]), f(q[0] + w * .6, q[1]), f(p[0] + w, p[1])]); }
+  finish();
+
+  // Schriften
+  const blk = '#10121a';
+  for (const [t, s, w] of [['KAZE', -.29, .19], ['ROTARY', .285, .19]]) { const p = back(s, .685, .016); put(label(t, w, .05, blk, null, 'italic 900 58px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .14, -.12); }
+  { const p = back(0, .69, .014); put(label('風', .075, .075, '#f5bd18', blk, '900 190px sans-serif'), p[0], p[1], p[2], 0, -.12); const q = back(0, .45, .02); put(label('峠 13-B', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'), 0, .45, q[2], 0); }
+  { const p = skin(0, .402, 1, .02); put(label('峠 13-B', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'), 0, .395, p[2], Math.PI); const q = skin(0, .492, 1, .012); put(label('風', .06, .06, '#f5bd18', blk, '900 190px sans-serif'), 0, .497, q[2] - .004, Math.PI, .5); }
+  for (const x of X2) { const p = flank(.08, .63, x, .014); put(label('風', .24, .24, blk, null, '900 220px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'), p[0], p[1], p[2], (x * Math.PI) / 2, -.1); }
+  merge(body);
+
+  const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .755 : .772), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .108, n: 6, b: .024, face: 0x9a7a55, edge: 0x4a3a2b, lip: 0xa98b66, hub: 0x23262f }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
+  return { root, body, wheels, lamps: X2.map((x) => new THREE.Vector3(x * .6, .69, 2.08)), brake(on) { tail.map = on ? hot.map : dim.map; }, pop(k) { for (const g of pods) { g.rotation.x = lerp(-.52, 0, k); g.visible = k > .02; } } };
+}

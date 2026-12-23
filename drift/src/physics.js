@@ -5,7 +5,7 @@ import { HALF_W } from './track.js';
 export const CARS = [
   { id: 'hachi', name: 'Hachi', kind: 'Light rear-drive hatch', note: 'Friendly and nimble. The one to start with.',
     top: 45, acc: 9.5, grip: 9.6, slide: 19.5, angle: 0.62, wet: 0.8, stats: [5, 5, 7, 7] },
-  { id: 'kaze', name: 'Kaze', kind: 'Rotary wedge', note: 'Huge angles, big points, little grip.',
+  { id: 'kaze', name: 'Kaze', kind: 'Rotary sports car', note: 'Huge angles, big points, little grip.',
     top: 48, acc: 10.5, grip: 8.2, slide: 20.5, angle: 0.8, wet: 0.7, stats: [7, 7, 4, 10] },
   { id: 'oni', name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },

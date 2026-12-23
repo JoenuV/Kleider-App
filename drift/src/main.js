@@ -22,7 +22,7 @@ function boot() {
   const models = CARS.map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
 
   let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = store.get('regen', false), mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orbit = 0, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
-  const pixel = new Pixel(); let px = store.get('pixel', false);
+  const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
   function resize() { const w = innerWidth, h = innerHeight; cam.aspect = w / h; document.body.classList.toggle('px', px);
@@ -42,6 +42,7 @@ function boot() {
     r.rotation.order = 'YXZ'; r.position.set(car.x, p.y, car.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)), -h, 0);
     model.body.rotation.z = clamp(car.beta * .09 + car.steer * car.v * .0012, -.1, .1); model.body.rotation.x = car.braking ? -.025 : .008;
     for (const w of model.wheels) { w.sp.rotation.x -= (car.v / .31) * dt * (w.front ? 1 : car.drift ? 1.5 : 1); if (w.front) w.st.rotation.y = -(car.drift ? -car.beta * .75 + car.steer * .1 : car.steer * .4); }
+    popK += ((mode === 'garage' ? 0 : 1) - popK) * (1 - Math.exp(-dt * 7)); model.pop?.(popK);
     model.brake(car.braking || mode === 'garage'); r.updateMatrixWorld();
     U.uCar.value.set(car.x, p.y, car.z); U.uF.value.set(Math.sin(h), g, -Math.cos(h)); U.uR.value.set(Math.cos(h), 0, Math.sin(h)); U.uBrake.value += ((car.braking ? 1 : 0) - U.uBrake.value) * .3;
   }
