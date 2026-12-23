@@ -26,6 +26,7 @@ function boot() {
   const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
   // Rennen: vs = eingeschaltet, foeSel = gewählter Gegner (-1 zufällig), foe/foeM = sein Auto und Modell, duel = laufendes Rennen
   let vs = store.get('rennen', false), foeSel = store.get('gegner', -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
+  const want = { vs, wet }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
   const beam = headlight(); scene.add(beam);
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
@@ -37,6 +38,7 @@ function boot() {
     gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
   const draw = () => (px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   function setup(seed) {
+    vs = want.vs; wet = want.wet;
     const race = vs && mode !== 'garage'; track = new Track(seed, race); car = newCar(track, CARS[sel], wet, race ? -LANE : 0); run = newRun(wet); foe = duel = foeM = null; orbE = 0; beam.visible = race;
     if (race) { const o = CARS.map((_, i) => i).filter((i) => i !== sel); foeI = foeSel >= 0 && foeSel !== sel ? foeSel : o[(Math.random() * o.length) | 0]; foe = newCar(track, rivalSpec(CARS[foeI], CARS[sel], .925 + Math.random() * .03), wet, LANE); foeM = models[foeI]; duel = new Duel(car, foe); } U.uWet.value = wet ? 1 : 0; rain.o.visible = wet;
     U.uFog.value.set(wet ? 0x101a30 : 0x0c1832); world.reset(track); trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; pose(0); hud();
@@ -61,7 +63,7 @@ function boot() {
       // rundum drehbar: der Finger führt, danach Schwung, nach kurzer Pause dreht es von selbst weiter
       idle += dt; if (held === null) { orb += spin * dt; spin *= Math.exp(-dt * 3); orb += dt * .22 * clamp((idle - 1.5) / 1.5, 0, 1); }
       // Hochformat: Auto in die freie Fläche zwischen Titel und Menü setzen
-      const hh = innerHeight, top = port ? $('garage').offsetTop : 0, free = Math.max(70, top - 122), R = port ? clamp(.8 * hh / (.53 * free), 8.1, 10.4) : 7.4, low = port ? .5 - (hh / 2 - (128 + top) / 2) / (hh / 2) * .53 * R : 0, x = Math.sin(orb), z = Math.cos(orb), sx = port ? 0 : 1.9; cam.fov = port ? 56 : 42; cam.up.set(0, 1, 0);
+      const hh = innerHeight, top = port ? $(document.body.dataset.panel || 'garage').offsetTop : 0, free = Math.max(70, top - 122), R = port ? clamp(.8 * hh / (.53 * free), 8.1, 10.4) : 7.4, low = port ? .5 - (hh / 2 - (128 + top) / 2) / (hh / 2) * .53 * R : 0, x = Math.sin(orb), z = Math.cos(orb), sx = port ? 0 : 1.9; cam.fov = port ? 56 : 42; cam.up.set(0, 1, 0);
       cam.position.set(p.x + x * R * Math.cos(tilt), p.y + .3 + R * Math.sin(tilt) + Math.max(0, -x) * .8, p.z - z * R * Math.cos(tilt)); cam.lookAt(p.x - z * sx, p.y + (port ? low : .85), p.z - x * sx - z * (port ? 0 : .2));
     } else {
       const k = 1 - Math.exp(-dt * 6.5), v = car.v / 45; cama += (car.phi + car.beta * .12 - cama) * k; roll += (car.beta * -.13 - roll) * (1 - Math.exp(-dt * 4)); shake *= Math.exp(-dt * 7);
@@ -174,15 +176,15 @@ function boot() {
   function garage() {
     mode = 'garage'; document.body.dataset.mode = mode; document.body.classList.remove('intro', 'wait', 'goal', 'lost'); launch = burn = fire = 0; for (const id of ['count', 'fx']) $(id).classList.remove('on'); setup(store.get('strecke', 5)); const c = CARS[sel]; txt('name', c.name); document.body.classList.toggle('long', c.name.length > 8); txt('kindc', c.kind); txt('info', c.note);
     $('stats').innerHTML = STAT.map((s, i) => `<div><span>${s}</span><b role="img" aria-label="${c.stats[i]} out of 10">${Array.from({ length: 10 }, (_, k) => `<i class="${k < c.stats[i] ? 'on' : ''}"></i>`).join('')}</b></div>`).join('');
-    $('dry').setAttribute('aria-pressed', !wet); $('wet').setAttribute('aria-pressed', wet); const b = store.get('best', {})[key()]; txt('wet', vs ? 'Rain' : 'Rain, score x1.25'); txt('go', vs ? 'Start race' : 'Start run'); $('solo').setAttribute('aria-pressed', !vs); $('race').setAttribute('aria-pressed', vs); store.set('rennen', vs); store.set('gegner', foeSel); txt('rival', 'Rival: ' + (foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random'));
+    const b = store.get('best', {})[key()]; txt('go', vs ? 'Start race' : 'Start run'); options();
     const d = store.get('duelle', {})[key()]; if (vs) txt('best', d ? tally(d) + (d.t ? ', best time ' + clock(d.t) : '') : 'No race with this car yet'); else txt('best', b ? 'Best ' + num(b.score) + ' points, ' + (b.m / 1000).toFixed(1) + ' km' : 'No best run with this setup yet');
-    store.set('auto', sel); store.set('regen', wet);
+    store.set('auto', sel);
   }
   const tally = (d) => d.w + (d.w === 1 ? ' win, ' : ' wins, ') + d.l + (d.l === 1 ? ' loss' : ' losses');
   const key = () => CARS[sel].id + (wet ? '-regen' : '');
   const pick = (d) => { popK = -.6; idle = 0; sel = (sel + d + CARS.length) % CARS.length; garage(); snd.blip([440], .08); };
   function go() {
-    snd.start(); mode = 'count'; ahead = 0; document.body.classList.remove('goal', 'lost'); setup((Math.random() * 1e9) | 0); txt('again', vs ? 'Race again' : 'Run again'); document.body.dataset.mode = 'drive'; count = 3; popK = -2; flared = false; launch = fire = blast = 0; document.body.classList.add('intro', 'wait'); beat(3); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
+    snd.start(); mode = 'count'; ahead = 0; document.body.classList.remove('goal', 'lost'); setup((Math.random() * 1e9) | 0); close(); txt('again', vs ? 'Race again' : 'Run again'); document.body.dataset.mode = 'drive'; count = 3; popK = -2; flared = false; launch = fire = blast = 0; document.body.classList.add('intro', 'wait'); beat(3); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
   }
   function finish() {
     mode = 'end'; document.body.dataset.mode = 'end'; release(); const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: car.s }; store.set('best', all); }
@@ -199,13 +201,25 @@ function boot() {
     $('endl').innerHTML = rows.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join(''); setTimeout(() => { if (duel === my && mode === 'end') { $('count').classList.remove('on'); document.body.dataset.mode = 'end'; } }, 2600);
   }
   function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
-  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1); $('dry').onclick = () => { wet = false; garage(); }; $('wet').onclick = () => { wet = true; snd.start(); garage(); };
-  $('solo').onclick = () => { vs = false; garage(); }; $('race').onclick = () => { vs = true; garage(); }; $('rival').onclick = () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); garage(); snd.blip([520], .08); };
-  $('go').onclick = $('again').onclick = $('restart').onclick = go; $('home').onclick = $('quit').onclick = garage; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
-  const muted = () => { snd.mute(!store.get('stumm', false)); $('mute').setAttribute('aria-pressed', store.get('stumm', false)); $('mute').setAttribute('aria-label', store.get('stumm', false) ? 'Turn sound on' : 'Turn sound off'); };
-  $('mute').onclick = () => { store.set('stumm', !store.get('stumm', false)); muted(); }; muted();
-  const look = () => $('pixel').setAttribute('aria-pressed', px); look();
-  $('pixel').onclick = () => { px = !px; store.set('pixel', px); look(); resize(); draw(); snd.blip(px ? [330, 660] : [660, 330], .08); };
+  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = $('restart').onclick = go; $('home').onclick = $('quit').onclick = garage; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
+  // Einstellungen: alles an einem Ort, erreichbar aus Garage, Pause und Ergebnis
+  let tip = '';
+  function options() {
+    const on = (id, v) => $(id).setAttribute('aria-pressed', v), off = store.get('stumm', false), r = foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random';
+    on('solo', !want.vs); on('race', want.vs); on('dry', !want.wet); on('wet', want.wet); on('smooth', !px); on('pixel', px); on('loud', !off); on('mute', off); txt('rival', r); $('rival').disabled = !want.vs; snd.mute(!off);
+    store.set('rennen', want.vs); store.set('gegner', foeSel); store.set('regen', want.wet); store.set('pixel', px);
+    txt('sum', [want.vs ? 'Race vs ' + r : 'Drift run', want.wet ? 'Rain' : 'Clear', ...(px ? ['Pixel art'] : []), ...(off ? ['Sound off'] : [])].join(' / '));
+    txt('tip', tip || (mode !== 'garage' && (want.vs !== vs || want.wet !== wet) ? 'Mode and weather change with your next start.' : ''));
+  }
+  const TIPS = { solo: 'Drift for points and reach the time gates.', race: 'One against one down the pass. The finish is in the city.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25 and 2 s more per gate.' };
+  const change = (id, f) => { $(id).onclick = () => { snd.start(); f(); tip = TIPS[id] || ''; if (mode === 'garage') garage(); else { if (tip && (want.vs !== vs || want.wet !== wet)) tip += ' From your next start.'; options(); } snd.blip([520], .08); }; };
+  change('solo', () => { want.vs = false; }); change('race', () => { want.vs = true; }); change('dry', () => { want.wet = false; }); change('wet', () => { want.wet = true; });
+  change('rival', () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); });
+  const look = (v) => { px = v; resize(); draw(); }; change('smooth', () => look(false)); change('pixel', () => look(true));
+  change('loud', () => store.set('stumm', false)); change('mute', () => store.set('stumm', true));
+  function close() { delete document.body.dataset.panel; tip = ''; }
+  for (const b of document.querySelectorAll('.set')) b.onclick = () => { tip = ''; options(); document.body.dataset.panel = 'settings'; };
+  $('done').onclick = close;
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.c?.suspend(); } else if (mode !== 'pause') snd.c?.resume(); });
   // Garage: Auto mit dem Finger drehen, hoch und runter ändert die Blickhöhe
   let ox = 0, oy = 0, ot = 0; const turned = () => $('turn').classList.toggle('on', !store.get('gedreht', false)); turned();
@@ -236,7 +250,7 @@ function boot() {
   for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault()); document.addEventListener('touchmove', (e) => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => {
     const drive = mode === 'drive' || mode === 'count';
-    if (mode === 'garage' && e.key === 'ArrowLeft') pick(-1); else if (mode === 'garage' && e.key === 'ArrowRight') pick(1); else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat) pause(mode !== 'pause');
+    if (mode === 'garage' && e.key === 'ArrowLeft') pick(-1); else if (mode === 'garage' && e.key === 'ArrowRight') pick(1); else if (e.key === 'Escape' && document.body.dataset.panel) close(); else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat && !document.body.dataset.panel) pause(mode !== 'pause');
     else if (drive && /^(Arrow|[ adsw]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
