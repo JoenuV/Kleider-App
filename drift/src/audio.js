@@ -19,5 +19,6 @@ export class Sound {
     s(this.wind.g.gain, live ? v * .006 : 0); s(this.rain.g.gain, wet ? .05 : 0, .3);
   }
   hit(f, dur, g) { if (!this.c) return; const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = f; a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(l).connect(a).connect(this.m); s.start(); s.stop(c.currentTime + dur); }
+  boom(g = .9) { if (!this.c) return; const c = this.c, o = c.createOscillator(), a = c.createGain(), t = c.currentTime; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(38, t + .28); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + .42); o.connect(a).connect(this.m); o.start(t); o.stop(t + .45); this.hit(1400, .12, g * .6); }
   blip(fs, g = .16) { if (!this.c) return; const c = this.c; fs.forEach((f, i) => { const o = c.createOscillator(), a = c.createGain(), t = c.currentTime + i * .08; o.type = 'square'; o.frequency.value = f; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(a).connect(this.m); o.start(t); o.stop(t + .17); }); }
 }
