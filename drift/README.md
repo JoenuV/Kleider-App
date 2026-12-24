@@ -17,6 +17,10 @@ Zwei Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht e
 
 Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
 
+Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
+
+Gegenverkehr (`src/traffic.js`): nur im Drift-Lauf, etwa ein Auto pro Kilometer auf der rechten Seite. Ein Zusammenstoss macht bis 38 % Schaden. Abschaltbar unter «Settings / Traffic».
+
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 
 Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.

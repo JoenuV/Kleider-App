@@ -7,6 +7,9 @@ import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { BIOMES, PLACES, ZONE } from '../src/biome.js';
+import { forecast } from '../src/weather.js';
+import { Traffic } from '../src/traffic.js';
+import { rng } from '../src/rng.js';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -104,5 +107,30 @@ test('Schaden: sauber gefahren bleibt das Auto heil, wer ständig in die Wand f�
     const run = (f, max) => { const t = new Track(3), c = newCar(t, { ...spec }, wet, -2.4), r = { hits: 0, smoke: 0, dead: 0 }; for (let i = 0; i < 120 * max && !r.dead; i++) { t.ensure(c.s + 400); const h = c.harm; step(c, f(c, i), 1 / 120); assert.ok(c.harm >= h && c.harm - h <= .22 + 1e-9 && c.harm <= 1); if (c.hit) r.hits++; if (!r.smoke && c.harm >= SMOKE) r.smoke = i / 120; if (c.harm >= 1) r.dead = i / 120; } return { ...r, harm: c.harm }; };
     const H = human(.1, true); let u; const good = run((c, i) => (i % 2 ? u : (u = H(c))), 90), bad = run((c, i) => ({ steer: Math.sin(i / 120 * 1.9) }), 180);
     console.log(spec.id, wet ? 'nass' : 'trocken', JSON.stringify({ good, bad })); assert.ok(good.harm < SMOKE, spec.id + ' raucht ohne Grund'); assert.ok(bad.dead > bad.smoke + 1 && bad.smoke > 2 && bad.hits >= 6, spec.id + ' ' + JSON.stringify(bad));
+  }
+});
+test('Wetter: Regen kommt und geht, trocken ist es öfter, klar und Regen bleiben fest, der Grip ändert sich weich', () => {
+  let wet = 0, n = 0, turns = 0, starts = 0;
+  for (let seed = 0; seed < 200; seed++) {
+    const f = forecast(seed, 'zufall'); let last = f(0), at = 0; if (last) starts++;
+    for (let s = 0; s < 9000; s += 10) { const w = f(s); n++; if (w) wet++; if (w !== last) { turns++; if (at) assert.ok(s - at >= 400, 'wechselt zu schnell ' + (s - at)); assert.ok(s % ZONE > 80 && s % ZONE < ZONE - 40); at = s; last = w; } assert.equal(f(s), w); }
+    assert.ok(!forecast(seed, 'klar')(seed * 50) && forecast(seed, 'regen')(seed * 50));
+  }
+  console.log('nass', (wet / n).toFixed(2), 'Wechsel je 9 km', (turns / 200).toFixed(1), 'Start im Regen', starts / 200); assert.ok(wet / n > .25 && wet / n < .45 && turns / 200 > 5 && starts > 15 && starts < 70);
+  const r = [0, .5, 1].map((w) => { const t = new Track(2), c = newCar(t, CARS[1], w); c.v = 20; for (let i = 0; i < 60; i++) step(c, { steer: .5 }, 1 / 120); return c.phi; }); assert.ok(r[0] > r[1] && r[1] > r[2]);
+});
+test('Gegenverkehr: selten, wer links bleibt wird nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
+  let cars = 0, m = 0; const rnd = rng(5);
+  for (const [i, spec] of [...CARS, ...CARS].entries()) { // links gefahren
+    const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 5, -2.4), F = new Traffic(t, rnd), H = human(.1, true, () => -2.6); let u, was = null;
+    for (let k = 0; k < 120 * 100; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => CARS[(i + 3) % 6]), 0, spec.id + ' links getroffen bei ' + c.s); if (F.car && F.car !== was) cars++; was = F.car; if (F.car) { const e = reach(F.car, t.at(F.car.s)); assert.ok(e.left > .4 || F.car.s < 0, 'fährt über die Mitte ' + e.left); } }
+    m += c.s;
+  }
+  console.log('Autos je km', (cars / m * 1000).toFixed(2)); assert.ok(cars / m * 1000 > .5 && cars / m * 1000 < 1.3);
+  for (const spec of CARS) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
+    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, rnd), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hits = 0, force = 0, after = 0, stuck = 0, max = 0;
+    for (let k = 0; k < 120 * 60 && !(hits && !F.car); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => CARS[0]); if (b) { hits++; force = b; after = c.harm - h; } if (hits) { stuck++; if (F.car) max = Math.max(max, F.car.crashed); } assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    console.log(spec.id, lane, 'Treffer', hits, 'Wucht', force.toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
+    if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .39 && !F.car && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
   }
 });

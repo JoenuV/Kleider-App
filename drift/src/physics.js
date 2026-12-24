@@ -24,13 +24,13 @@ const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 // phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
 export function newCar(track, spec, wet, d = 0) {
   const p = track.at(6);
-  return { track, spec, wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: 0, beta: 0, v: 0, s: 6, d, steer: 0,
+  return { track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: 0, beta: 0, v: 0, s: 6, d, steer: 0,
     drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 };
 }
 
 export function step(c, input, dt) {
   const { spec, track } = c;
-  const w = c.wet ? spec.wet : 1;
+  const w = 1 + (spec.wet - 1) * c.wet; // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
   c.steer = ease(c.steer, clamp(input.steer, -1, 1), 11, dt);
   c.hit = 0;
   c.braking = !!input.brake;
@@ -50,8 +50,8 @@ export function step(c, input, dt) {
     }
   }
   const into = c.steer * c.drift; // 1 = eindrehen, -1 = gegenlenken
-  const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * into) * (c.wet ? 1.12 : 1) : c.steer * 0.07;
-  c.beta = ease(c.beta, want, c.drift ? 5.5 : c.wet ? 4 : 5.5, dt);
+  const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * into) * (1 + 0.12 * c.wet) : c.steer * 0.07;
+  c.beta = ease(c.beta, want, c.drift ? 5.5 : 5.5 - 1.5 * c.wet, dt);
 
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
   const lat = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
@@ -99,7 +99,7 @@ export function step(c, input, dt) {
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage
 export const SMOKE = 0.4;
-export function harm(c, k) { c.harm = Math.min(1, c.harm + Math.min(k, 0.22)); }
+export function harm(c, k, max = 0.22) { c.harm = Math.min(1, c.harm + Math.min(k, max)); }
 
 // Wie weit die Ecken des Autos nach links/rechts reichen (d-Koordinate), samt Krümmung der Strasse
 export const WALL = HALF_W - 0.06;
@@ -123,7 +123,7 @@ function project(c) {
 // Zeitangriff mit Punktekette
 export const GATE = 700;
 export function newRun(wet) {
-  return { time: 38, t: 0, gate: GATE, gates: 0, score: 0, chain: 0, chainT: 0, mult: 1, held: 0, bestChain: 0, top: 0, wet, over: false };
+  return { time: 38, t: 0, gate: GATE, gates: 0, score: 0, chain: 0, chainT: 0, mult: 1, held: 0, bestChain: 0, top: 0, wet: +wet, over: false };
 }
 export function score(run, c, dt) {
   const ev = [];
@@ -134,7 +134,7 @@ export function score(run, c, dt) {
     if (m > run.mult) ev.push('mult');
     run.mult = m;
     const near = c.gap < 0.9 ? 1.5 : 1;
-    run.chain += c.v * Math.abs(c.beta) * 9 * near * (run.wet ? 1.25 : 1) * dt;
+    run.chain += c.v * Math.abs(c.beta) * 9 * near * (1 + 0.25 * run.wet) * dt;
   } else if (run.chain && (run.chainT -= dt) <= 0) {
     const pts = Math.round(run.chain * run.mult);
     run.score += pts; run.bestChain = Math.max(run.bestChain, pts);
@@ -143,7 +143,7 @@ export function score(run, c, dt) {
   if (c.hit) { if (run.chain) ev.push('lost'); run.chain = 0; run.held = 0; run.mult = 1; }
   if (c.s >= run.gate) {
     run.gates++; run.gate += GATE;
-    run.added = Math.max(17, 25 - run.gates * 0.7) + (run.wet ? 2 : 0);
+    run.added = Math.max(17, 25 - run.gates * 0.7) + 2 * run.wet;
     run.time += run.added; run.score += 500 * run.gates; ev.push('gate');
   }
   if (run.time <= 0) {

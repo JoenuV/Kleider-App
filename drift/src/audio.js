@@ -16,11 +16,12 @@ export class Sound {
   set(rpm, load, slip, v, wet, live) {
     if (!this.c) return; const t = this.c.currentTime, s = (p, x, k = .04) => p.setTargetAtTime(x, t, k), f = 38 + rpm * 130;
     this.e.forEach((e, i) => s(e.o.frequency, f * [1, 2.01, .5][i])); s(this.lp.frequency, 350 + rpm * 1900 * (.4 + load * .6)); s(this.eg.gain, live ? .2 + load * .12 : 0, load > 1 ? .025 : .04);
-    const q = live ? slip * (wet ? .35 : 1) : 0; s(this.sq.g.gain, q * .55); s(this.sq2.g.gain, q * .3); s(this.sq.l.frequency, 1150 + v * 12 + Math.random() * 120); s(this.sq2.l.frequency, 1900 + v * 16 + Math.random() * 180);
-    s(this.wind.g.gain, live ? v * .006 : 0); s(this.rain.g.gain, wet ? .05 : 0, .3);
+    const q = live ? slip * (1 - .65 * wet) : 0; s(this.sq.g.gain, q * .55); s(this.sq2.g.gain, q * .3); s(this.sq.l.frequency, 1150 + v * 12 + Math.random() * 120); s(this.sq2.l.frequency, 1900 + v * 16 + Math.random() * 180);
+    s(this.wind.g.gain, live ? v * .006 : 0); s(this.rain.g.gain, wet * .05, .3);
   }
   foe(rpm, near, dv) { if (!this.c) return; const t = this.c.currentTime, f = (44 + rpm * 140) * (1 + dv * .004); this.fe.forEach((e, i) => e.o.frequency.setTargetAtTime(f * [1, 1.99][i], t, .05)); this.fg.gain.setTargetAtTime(near * .2, t, .06); } // Motor des Gegners
   hit(f, dur, g) { if (!this.c) return; const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = f; a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(l).connect(a).connect(this.m); s.start(); s.stop(c.currentTime + dur); }
+  horn() { if (!this.c) return; const c = this.c, t = c.currentTime, a = c.createGain(); a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(.16, t + .03); a.gain.setValueAtTime(.16, t + .5); a.gain.exponentialRampToValueAtTime(.001, t + .7); a.connect(this.m); for (const f of [392, 494]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * .9, t + .7); o.connect(a); o.start(t); o.stop(t + .72); } }
   boom(g = .9) { if (!this.c) return; const c = this.c, o = c.createOscillator(), a = c.createGain(), t = c.currentTime; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(38, t + .28); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + .42); o.connect(a).connect(this.m); o.start(t); o.stop(t + .45); this.hit(1400, .12, g * .6); }
   bang(k = 1) { // Fehlzündung: harter Knall mit kurzem Fauchen
     if (!this.c) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), l = c.createBiquadFilter(), a = c.createGain(), o = c.createOscillator(), b = c.createGain();

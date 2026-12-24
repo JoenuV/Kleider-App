@@ -19,7 +19,7 @@ vec3 lit(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
  float r=uOn*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  return c+vec3(.62,.05,.06)*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
-vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*(uWet>.5?.0082:.0058),1.6)));}
+vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*mix(.0058,.0082,uWet),1.6)));}
 `;
 const vs = `attribute vec3 color; varying vec3 vP,vC,vN; varying vec2 vU;
 void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
@@ -34,11 +34,11 @@ export const roadMat = () => mat(`
  float w=.012*distance(vP,uCam)*.12+.01, wear=.75+.25*step(.3,vn(vec2(d*30.,s*1.3)));
  float y=smoothstep(.13+w,.13,abs(d)); c=mix(c,vec3(.66,.42,.12)*wear,y);
  float e=smoothstep(.1+w,.1,abs(abs(d)-5.3)); c=mix(c,vec3(.72,.75,.8)*wear,e);
- if(uWet>.5){float pu=smoothstep(.5,.62,vn(vec2(d*.45+9.,s*.09)));
+ if(uWet>.01){vec3 dry=c;float pu=smoothstep(.5,.62,vn(vec2(d*.45+9.,s*.09)));
   c=mix(c*.72,vec3(.10,.16,.30),pu*.75);
   vec2 g=vec2(d,s)*1.6;vec2 id=floor(g);float t=fract(uT*1.6+h1(id)*7.);float r=length(fract(g)-.5);
   c+=.16*smoothstep(.05,.0,abs(r-t*.45))*(1.-t);
-  c+=vec3(.5,.45,.22)*lamp(vP)*smoothstep(.55,.8,vn(vec2(d*3.,s*.25)))*.7;}
+  c+=vec3(.5,.45,.22)*lamp(vP)*smoothstep(.55,.8,vn(vec2(d*3.,s*.25)))*.7;c=mix(dry,c,uWet);}
  float L=vC.b-1.; if(L>.5){ // Stadt: Zebrastreifen, Zielfeld, Laternenlicht
   if(vC.g>2.5)c=mix(c,vec3(.74,.76,.8)*wear,step(.5,fract(d*.8))*step(abs(d),5.2));
   else if(vC.g>1.5)c=mix(vec3(.03,.035,.05),vec3(.95,.94,.9),mod(floor(d)+floor(s),2.));
@@ -85,4 +85,4 @@ export const carMat = () => mat(`
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); vec3 V=normalize(uCam-vP);
  float b=.46+.26*step(-.1,l)+.3*step(.45,l); float sh=max(vC.r,max(vC.g,vC.b));
  vec3 c=vC*b*vec3(.93,.96,1.06); float sp=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.35,.8,-.5)))),10.);
- c+=vec3(.34,.38,.5)*step(.42,sp)*(uWet>.5?.75:.42)*(.4+sh*.6); gl_FragColor=vec4(c,1.);`, { side: THREE.FrontSide });
+ c+=vec3(.34,.38,.5)*step(.42,sp)*mix(.42,.75,uWet)*(.4+sh*.6); gl_FragColor=vec4(c,1.);`, { side: THREE.FrontSide });

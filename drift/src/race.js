@@ -15,7 +15,7 @@ export function rivalSpec(own, me, form = 0.94) {
 export function rivalDriver() {
   let lane = null, drift = false;
   return (c, foe, dt) => {
-    const { track: T, spec } = c, v = c.v, w = c.wet ? spec.wet : 1, here = T.at(c.s), kn = T.at(c.s + v * 0.12).k;
+    const { track: T, spec } = c, v = c.v, w = 1 + (spec.wet - 1) * c.wet, here = T.at(c.s), kn = T.at(c.s + v * 0.12).k;
     // Tempo: etwas schneller, wenn er zurückliegt, etwas langsamer, wenn er enteilt
     const gap = c.s - foe.s, pace = clamp(1 - gap * 0.0045, 0.78, 1.06);
     spec.top = spec.base.top * pace; spec.acc = spec.base.acc * pace;
@@ -37,7 +37,8 @@ export function rivalDriver() {
 }
 
 // Zwei gedrehte Rechtecke auf der Strasse: trennt sie und tauscht Schwung aus. Gibt die Wucht zurück, null ohne Berührung.
-export function bump(a, b) {
+// share: Anteil, den a beim Trennen ausweicht; loss: wie viel Schwung der Stoss kostet
+export function bump(a, b, share = 0.5, loss = 0.62) {
   const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 30) return null;
   const ax = (c) => { const h = c.phi + c.beta; return [[Math.sin(h), -Math.cos(h), c.spec.box[0]], [Math.cos(h), Math.sin(h), c.spec.box[1]]]; };
   const A = ax(a), B = ax(b), half = (Q, nx, nz) => Q.reduce((s, [x, z, l]) => s + Math.abs(x * nx + z * nz) * l, 0);
@@ -47,10 +48,10 @@ export function bump(a, b) {
     if (over <= 0) return null; if (over < best) { best = over; const g = d < 0 ? -1 : 1; nx = x * g; nz = z * g; }
   }
   const move = (c, k) => { c.x += nx * k; c.z += nz * k; const p = c.track.at(c.s); c.s = Math.max(0, c.s + (nx * Math.sin(p.a) - nz * Math.cos(p.a)) * k); c.d += (nx * Math.cos(p.a) + nz * Math.sin(p.a)) * k; };
-  move(a, -best / 2); move(b, best / 2);
+  move(a, -best * share); move(b, best * (1 - share));
   const V = (c) => [Math.sin(c.phi) * c.v, -Math.cos(c.phi) * c.v], va = V(a), vb = V(b), vn = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz;
   if (vn <= 0) return 0;
-  const j = vn * 0.62, kick = (c, u, g) => { const x = u[0] + nx * j * g, z = u[1] + nz * j * g; if (c.v > 3) c.phi += clamp(Math.atan2(x, -z) - c.phi, -0.09, 0.09); c.v = Math.max(0, Math.hypot(x, z) * (x * Math.sin(c.phi) - z * Math.cos(c.phi) < 0 ? 0 : 1)); };
+  const j = vn * loss, kick = (c, u, g) => { const x = u[0] + nx * j * g, z = u[1] + nz * j * g; if (c.v > 3) c.phi += clamp(Math.atan2(x, -z) - c.phi, -0.09, 0.09); c.v = Math.max(0, Math.hypot(x, z) * (x * Math.sin(c.phi) - z * Math.cos(c.phi) < 0 ? 0 : 1)); };
   kick(a, va, -1); kick(b, vb, 1); return vn;
 }
 // Nach einem Rempler darf niemand in der Mauer stecken
