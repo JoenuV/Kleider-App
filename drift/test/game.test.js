@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
-import { CARS, newCar, step, newRun, score, reach } from '../src/physics.js';
+import { CARS, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
@@ -98,4 +98,11 @@ test('Landschaften: Zufall wechselt durch alle fünf, einzeln bleibt fest, die K
     t.goHome(1800); for (const k of [t, r]) { let p = k.profile(2), y = k.nodes[1].y; for (let m = 4; m < (k.city + 200); m += 2) { const q = k.profile(m), g = k.nodes[m / 2].y - k.nodes[m / 2 - 1].y; for (const e of ['w', 'r1', 'l1', 'r2', 'l2']) assert.ok(Math.abs(q[e] - p[e]) < 1.6, `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, `Knick bei ${m}: ${y} ${g}`); p = q; y = g; } }
   }
   assert.equal(starts.size, 5); assert.equal(PLACES.length, 6);
+});
+test('Schaden: sauber gefahren bleibt das Auto heil, wer ständig in die Wand fährt raucht zuerst und ist dann kaputt', () => {
+  for (const spec of CARS) for (const wet of [false, true]) {
+    const run = (f, max) => { const t = new Track(3), c = newCar(t, { ...spec }, wet, -2.4), r = { hits: 0, smoke: 0, dead: 0 }; for (let i = 0; i < 120 * max && !r.dead; i++) { t.ensure(c.s + 400); const h = c.harm; step(c, f(c, i), 1 / 120); assert.ok(c.harm >= h && c.harm - h <= .22 + 1e-9 && c.harm <= 1); if (c.hit) r.hits++; if (!r.smoke && c.harm >= SMOKE) r.smoke = i / 120; if (c.harm >= 1) r.dead = i / 120; } return { ...r, harm: c.harm }; };
+    const H = human(.1, true); let u; const good = run((c, i) => (i % 2 ? u : (u = H(c))), 90), bad = run((c, i) => ({ steer: Math.sin(i / 120 * 1.9) }), 180);
+    console.log(spec.id, wet ? 'nass' : 'trocken', JSON.stringify({ good, bad })); assert.ok(good.harm < SMOKE, spec.id + ' raucht ohne Grund'); assert.ok(bad.dead > bad.smoke + 1 && bad.smoke > 2 && bad.hits >= 6, spec.id + ' ' + JSON.stringify(bad));
+  }
 });

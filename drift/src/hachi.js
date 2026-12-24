@@ -29,9 +29,9 @@ const rearGlass = () => paint(512, 384, (x, w, h) => { // Sitze, Reflexe, Heizdr
 });
 const frontGlass = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#33456d', '#10172a'); x.fillStyle = '#0a0e18'; for (const cx of [140, 372]) { x.beginPath(); x.roundRect(cx - 52, 86, 104, 170, 30); x.fill(); } x.beginPath(); x.ellipse(140, 226, 60, 34, 0, 0, 7); x.lineWidth = 9; x.strokeStyle = '#05070c'; x.stroke();
   x.fillStyle = '#0a0d16'; x.fillRect(0, 0, w, 34); poly(x, 'rgba(160,188,240,.34)', [350, 0], [420, 0], [300, 256], [210, 256]); poly(x, 'rgba(160,188,240,.2)', [446, 0], [466, 0], [350, 256], [326, 256]); });
-const sideGlass = (driver) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', '#0e1424'); x.fillStyle = '#080b13'; x.beginPath(); x.roundRect(270, 50, 70, 150, 22); x.fill();
-  if (driver) { x.fillStyle = '#2a2430'; x.beginPath(); x.ellipse(232, 76, 27, 33, 0, 0, 7); x.fill(); x.fillStyle = '#c99d82'; x.beginPath(); x.ellipse(219, 86, 15, 21, 0, 0, 7); x.fill(); x.fillStyle = '#5c6a88'; x.beginPath(); x.roundRect(190, 110, 92, 90, 24); x.fill(); x.strokeStyle = '#c99d82'; x.lineWidth = 13; x.lineCap = 'round'; x.beginPath(); x.moveTo(196, 136); x.lineTo(134, 126); x.stroke(); }
-  x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(124, 142, 11, 38, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.26)', [250, 0], [300, 0], [190, 192], [120, 192]); });
+const sideGlass = (wheel) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', '#0e1424'); x.fillStyle = '#080b13'; x.beginPath(); x.roundRect(270, 50, 70, 150, 22); x.fill();
+  if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(124, 142, 11, 38, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
+  poly(x, 'rgba(160,188,240,.26)', [250, 0], [300, 0], [190, 192], [120, 192]); });
 const quarterGlass = () => paint(256, 128, (x, w, h) => { base(x, w, h, '#1d2946', '#0b101d'); poly(x, 'rgba(160,188,240,.34)', [10, 34], [18, 26], [150, 74], [142, 84]); x.fillStyle = '#070a12'; x.beginPath(); x.roundRect(30, 74, 110, 70, 16); x.fill(); });
 
 export function buildHachi() {
@@ -148,7 +148,6 @@ export function buildHachi() {
   const plate = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); plate.position.set(0, .652, 2.064); body.add(plate);
   const nose = label('AE86', .17, .045, '#f0f2f8', '#a3141f', '900 54px Arial,sans-serif'); nose.rotation.y = Math.PI; nose.position.set(0, .515, -2.122); body.add(nose);
   const fp = label('峠 08-15', .33, .165, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'); fp.rotation.y = Math.PI; fp.position.set(0, .38, -2.133); body.add(fp);
-  for (const x of [-1, 1]) { const q = label('夜走り', .6, .18, '#10131c', null, '900 74px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'); q.position.set(x * .814, .69, -.1); q.rotation.y = (x * Math.PI) / 2; q.rotation.order = 'YXZ'; q.rotation.x = -.06; body.add(q); }
 
   for (const x of [-1, 1]) stripe([[-1.95, .335], [-1.665, .335], [-1.655, .345], [-1.655, .655], [-1.665, .665], [-1.95, .665], [-1.96, .655], [-1.96, .345], [-1.95, .335]], .009, (z, u) => { const p = topP(z, (x * u) / wid(z)); return [p[0], p[1] + .004, z]; }); // Fuge der Scheinwerferdeckel
   merge(body);

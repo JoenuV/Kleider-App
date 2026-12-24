@@ -50,8 +50,9 @@ export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
     strip(road, -W, 0, W, 0, [-W, s, W, s, W, z, -W, z], [1, goal(m) ? 2 : zebra(m) ? 3 : 1, 2]);
     for (const g of shop ? [-1] : [-1, 1]) { const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
       strip(solid, a, 0, a + g * .02, .16, undefined, [.5, .52, .58]); strip(solid, a + g * .02, .16, w, .18, undefined, pave); strip(solid, w, .1, w + g * 26, .1, undefined, [.03, .035, .06]);
-      for (const h of [.5, .8]) strip(solid, o, h, o, h + .11, undefined, h > .6 ? [.8, .82, .86] : [.62, .64, .7]); // Geländer am Trottoir
-      if (i % 2 === 0) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .82, c[2] + f[1]], [c[0], c[1] + .82, c[2]], undefined, [.6, .62, .68]); }
+      const gate = shop && s - T.home >= 18 && s - T.home < 50; // gegenüber dem Laden offen, dort steht das Auto der Garage
+      if (!gate) for (const h of [.5, .8]) strip(solid, o, h, o, h + .11, undefined, h > .6 ? [.8, .82, .86] : [.62, .64, .7]); // Geländer am Trottoir
+      if (i % 2 === 0 && !gate) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .82, c[2] + f[1]], [c[0], c[1] + .82, c[2]], undefined, [.6, .62, .68]); }
     }
     if (((i % 10) + 10) % 10 === 5) for (const g of shop ? [-1] : [-1, 1]) { // Laternen, das Licht auf der Strasse malt der Shader
       const x = Math.cos(p.a), y = Math.sin(p.a), b = pt(p, g * (W + .55), 0), k = pt(p, g * (W - 1.1), 6.5), up = (o, d, h) => [o[0] + x * d, o[1] + h, o[2] + y * d], ink = [.05, .06, .1], glow = [6, 5.2, 3.2];

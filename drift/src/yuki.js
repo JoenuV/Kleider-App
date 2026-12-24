@@ -16,8 +16,8 @@ const SHAPE = { col: BLUE, ZF, ZR, RY, ARCH, hump: .008, drop: .02,
 const screen = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#34486f', '#10172a'); for (const cx of [140, 372]) { x.fillStyle = '#0d1a3c'; x.beginPath(); x.roundRect(cx - 52, 80, 104, 184, 28); x.fill(); x.fillStyle = '#0a0d16'; x.fillRect(cx - 24, 96, 14, 60); x.fillRect(cx + 10, 96, 14, 60); } x.beginPath(); x.ellipse(140, 226, 60, 34, 0, 0, 7); x.lineWidth = 9; x.strokeStyle = '#05070c'; x.stroke(); x.fillStyle = '#0a0d16'; x.fillRect(0, 0, w, 28); x.fillRect(226, 28, 60, 22); poly(x, 'rgba(160,188,240,.36)', [340, 28], [420, 28], [306, 256], [212, 256]); poly(x, 'rgba(160,188,240,.2)', [446, 28], [466, 28], [356, 256], [334, 256]); });
 const rearGlass = () => paint(512, 320, (x, w, h) => { base(x, w, h, '#1c2744', '#090c16'); for (const cx of [150, 362]) { x.fillStyle = '#0d1734'; x.beginPath(); x.roundRect(cx - 34, 48, 68, 46, 14); x.fill(); x.beginPath(); x.roundRect(cx - 64, 86, 128, 170, 24); x.fill(); } x.fillStyle = '#070910'; x.fillRect(0, 214, w, 160);
   x.strokeStyle = 'rgba(110,134,186,.3)'; x.lineWidth = 2; for (let y = 60; y < 306; y += 20) { x.beginPath(); x.moveTo(24, y); x.lineTo(w - 24, y); x.stroke(); } poly(x, 'rgba(150,178,232,.32)', [330, 0], [410, 0], [500, 320], [402, 320]); poly(x, 'rgba(150,178,232,.17)', [290, 0], [306, 0], [384, 320], [362, 320]); });
-const doorF = (driver) => paint(384, 176, (x, w, h) => { base(x, w, h, '#28385f', '#0d1322'); x.fillStyle = '#0d1a3c'; x.beginPath(); x.roundRect(296, 38, 66, 160, 18); x.fill();
-  if (driver) { x.fillStyle = '#f0f2f8'; x.beginPath(); x.ellipse(254, 72, 29, 33, 0, 0, 7); x.fill(); x.fillStyle = '#2a5fd6'; x.fillRect(226, 52, 56, 9); x.fillStyle = '#141a2a'; x.beginPath(); x.roundRect(222, 66, 34, 22, 6); x.fill(); x.fillStyle = '#d7dbe6'; x.beginPath(); x.roundRect(212, 108, 94, 90, 24); x.fill(); x.strokeStyle = '#d7dbe6'; x.lineWidth = 13; x.lineCap = 'round'; x.beginPath(); x.moveTo(216, 136); x.lineTo(164, 128); x.stroke(); }
+const doorF = (wheel) => paint(384, 176, (x, w, h) => { base(x, w, h, '#28385f', '#0d1322'); x.fillStyle = '#0d1a3c'; x.beginPath(); x.roundRect(296, 38, 66, 160, 18); x.fill();
+  if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(156, 134, 11, 36, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(152, 140, 11, 34, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [262, 0], [318, 0], [214, 176], [138, 176]); });
 const doorR = () => paint(320, 176, (x, w, h) => { base(x, w, h, '#22304f', '#0b101d'); x.fillStyle = '#0d1734'; x.beginPath(); x.roundRect(150, 74, 90, 120, 20); x.fill(); x.fillStyle = '#080a10'; x.fillRect(238, 0, 11, h); poly(x, 'rgba(160,188,240,.24)', [96, 0], [150, 0], [64, 176], [0, 176], [0, 160]); });
 // Scheinwerfer: Klarglas mit zwei Reflektoren, aussen der orange Blinker (u = 0 innen)
@@ -96,10 +96,9 @@ export function buildYuki() {
   finish();
 
   // Schriften
-  const plate = () => label('峠 20-W', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif'), jp = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif';
+  const plate = () => label('峠 20-W', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif');
   { const p = back(0, .7, .02); put(plate(), 0, .7, p[2], 0); const q = front(0, .405, .025); put(plate(), 0, .405, q[2] - .004, Math.PI); const g = front(0, .543, .026); put(label('雪', .085, .085, '#f2f4fa', '#173a8c', '900 190px sans-serif'), 0, .543, g[2] - .004, Math.PI, .1); }
   for (const [t, s, w] of [['YUKI', -.56, .17], ['AWD TURBO', .56, .24]]) { const p = back(s, .85, .016); put(label(t, w, .055, '#f2f4fa', null, 'italic 900 66px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .2, -.2); }
-  for (const x of X2) { const p = flank(-.2, .655, x, .012); put(label('雪', .27, .27, '#f2f4fa', null, '900 224px ' + jp), p[0], p[1], p[2], (x * Math.PI) / 2, -.06); }
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .752 : .758), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .104, n: 10, b: .0125, face: 0xd8a637, edge: 0x7a5618, lip: 0xe0b75a, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }

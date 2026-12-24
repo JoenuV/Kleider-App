@@ -25,7 +25,7 @@ const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 export function newCar(track, spec, wet, d = 0) {
   const p = track.at(6);
   return { track, spec, wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: 0, beta: 0, v: 0, s: 6, d, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0 };
+    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 };
 }
 
 export function step(c, input, dt) {
@@ -90,12 +90,16 @@ export function step(c, input, dt) {
       const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel)));
       c.phi = p.a - rel * 0.25;
       c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
-      if (impact > 2.2) { c.hit = impact; c.drift = 0; c.boost = 0; c.beta *= 0.3; }
+      if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012); c.drift = 0; c.boost = 0; c.beta *= 0.3; }
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
   c.k = p.k; c.y = p.y;
 }
+
+// Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage
+export const SMOKE = 0.4;
+export function harm(c, k) { c.harm = Math.min(1, c.harm + Math.min(k, 0.22)); }
 
 // Wie weit die Ecken des Autos nach links/rechts reichen (d-Koordinate), samt Krümmung der Strasse
 export const WALL = HALF_W - 0.06;

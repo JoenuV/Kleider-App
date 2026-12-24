@@ -10,13 +10,13 @@ export class Puffs {
       fragmentShader: `varying vec4 v;void main(){vec2 p=gl_PointCoord-.5;float a=atan(p.y,p.x)+v.z,r=length(p);
         if(v.w>.5){if(r>.5*(1.-smoothstep(.0,.5,abs(p.y))*.3))discard;gl_FragColor=vec4(1.,.8,.35,v.y);return;}
         float e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
-        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s);if(r>e-.018)c=vec3(.24,.27,.38);gl_FragColor=vec4(c,v.y);}` });
+        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c,v.y);}` });
     const p = new THREE.Points(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
   }
   emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, rot: Math.random() * 6 }, o); p.life = p.max; }
   update(dt) {
     const P = this.g.attributes.position, A = this.g.attributes.a;
-    this.d.forEach((p, i) => { if (p.life > 0) { p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
+    this.d.forEach((p, i) => { if (p.life > 0) { p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark === 1 ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
     P.needsUpdate = A.needsUpdate = true;
   }
 }
