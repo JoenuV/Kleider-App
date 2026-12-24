@@ -8,7 +8,7 @@ import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { BIOMES, PLACES, ZONE } from '../src/biome.js';
 import { forecast } from '../src/weather.js';
-import { Traffic } from '../src/traffic.js';
+import { Traffic, outcome } from '../src/traffic.js';
 import { rng } from '../src/rng.js';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
@@ -119,18 +119,31 @@ test('Wetter: Regen kommt und geht, trocken ist es öfter, klar und Regen bleibe
   console.log('nass', (wet / n).toFixed(2), 'Wechsel je 9 km', (turns / 200).toFixed(1), 'Start im Regen', starts / 200); assert.ok(wet / n > .25 && wet / n < .45 && turns / 200 > 5 && starts > 15 && starts < 70);
   const r = [0, .5, 1].map((w) => { const t = new Track(2), c = newCar(t, CARS[1], w); c.v = 20; for (let i = 0; i < 60; i++) step(c, { steer: .5 }, 1 / 120); return c.phi; }); assert.ok(r[0] > r[1] && r[1] > r[2]);
 });
-test('Gegenverkehr: selten, wer links bleibt wird nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
-  let cars = 0, m = 0; const rnd = rng(5);
-  for (const [i, spec] of [...CARS, ...CARS].entries()) { // links gefahren
-    const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 5, -2.4), F = new Traffic(t, rnd), H = human(.1, true, () => -2.6); let u, was = null;
-    for (let k = 0; k < 120 * 100; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => CARS[(i + 3) % 6]), 0, spec.id + ' links getroffen bei ' + c.s); if (F.car && F.car !== was) cars++; was = F.car; if (F.car) { const e = reach(F.car, t.at(F.car.s)); assert.ok(e.left > .4 || F.car.s < 0, 'fährt über die Mitte ' + e.left); } }
-    m += c.s;
+test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
+  const rnd = rng(5), per = {};
+  for (const level of ['off', 'low', 'medium', 'high']) { // links gefahren
+    let n = 0, m = 0, most = 0;
+    for (const [i, spec] of CARS.entries()) {
+      const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, () => -2.6), seen = new Set(); let u;
+      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [CARS[(i + 3) % 6], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
+      m += c.s; n += seen.size;
+    }
+    per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 3);
   }
-  console.log('Autos je km', (cars / m * 1000).toFixed(2)); assert.ok(cars / m * 1000 > .5 && cars / m * 1000 < 1.3);
+  assert.ok(per.off === 0 && per.low > .5 && per.low < 1.3 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
   for (const spec of CARS) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
-    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, rnd), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hits = 0, force = 0, after = 0, stuck = 0, max = 0;
-    for (let k = 0; k < 120 * 60 && !(hits && !F.car); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => CARS[0]); if (b) { hits++; force = b; after = c.harm - h; } if (hits) { stuck++; if (F.car) max = Math.max(max, F.car.crashed); } assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
-    console.log(spec.id, lane, 'Treffer', hits, 'Wucht', force.toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
-    if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .39 && !F.car && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
+    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rnd), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hit = null, hits = 0, after = 0, stuck = 0;
+    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [CARS[0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    console.log(spec.id, lane, 'Treffer', hits, 'Wucht', (hit?.b ?? 0).toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
+    if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .43 && !F.cars.length && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
+    if (lane === 3) assert.ok(outcome({ b: hit.b, before: 0 }, SMOKE) === 'dent' && c.harm >= SMOKE && outcome({ b: hit.b, before: c.harm }, SMOKE) === 'blast', spec.id + ' zweiter Frontalunfall muss explodieren');
+  }
+  assert.equal(outcome({ b: 15, before: .5 }, SMOKE), 'fire'); assert.equal(outcome({ b: 4, before: .9 }, SMOKE), 'dent');
+});
+test('Gegenverkehr hoch, immer auf der falschen Seite: nichts bleibt stecken, alle halten vor Unfallwagen', () => {
+  for (const [i, spec] of CARS.entries()) {
+    const t = new Track(20 + i), c = newCar(t, { ...spec }, false, 3), F = new Traffic(t, 'high', rng(i + 1)), H = human(.1, true, () => 3); let u, hits = 0, slow = 0, worst = 0;
+    for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [CARS[0], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
+    console.log(spec.id, 'Unfälle', hits, 'Strecke', c.s | 0, 'längster Stillstand', (worst / 120).toFixed(1) + 's'); assert.ok(hits > 3 && worst < 120 * 6 && c.s > 800);
   }
 });
