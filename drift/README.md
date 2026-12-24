@@ -19,7 +19,7 @@ Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reis
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
-Gegenverkehr (`src/traffic.js`): nur im Drift-Lauf, unter «Settings / Traffic» Off, Low (knapp 1 Auto pro Kilometer), Medium (gut 2) oder High (etwa 6, bis zu drei zugleich). Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
+Gegenverkehr (`src/traffic.js`, Modelle in `src/truck.js`): weisse Kastenwagen und blaue Mini-Pritschen (`FLEET` in `src/physics.js`), nur im Drift-Lauf, unter «Settings / Traffic» Off, Low (knapp 1 Auto pro Kilometer), Medium (gut 2) oder High (etwa 6, bis zu drei zugleich). Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
 
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 

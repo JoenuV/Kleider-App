@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
-import { CARS, newCar, step, newRun, score, harm, SMOKE, GATE } from './physics.js';
+import { CARS, FLEET, newCar, step, newRun, score, harm, SMOKE, GATE } from './physics.js';
 import { U } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, PLACES } from './biome.js';
@@ -24,7 +24,7 @@ function boot() {
   gl.outputColorSpace = THREE.LinearSRGBColorSpace;
   gl.setClearColor(0x050a1a); const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .2, 900), dome = sky(); scene.add(dome);
   const world = new World(scene), puffs = new Puffs(scene), blaze = new Puffs(scene, 190), skids = new Skids(scene), rain = new Rain(scene), leaves = new Air(scene), flies = new Air(scene, true), flames = [0, 1].map(() => new Flame(scene)), trails = [0, 1, 2, 3].map(() => new Ribbon(scene)), ink = new Overlay($('ink')), snd = new Sound(); snd.t0 = 0;
-  const models = CARS.map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
+  const models = [...CARS, ...FLEET].map((c) => { const m = buildCar(c.id); m.root.visible = false; scene.add(m.root); return m; });
 
   let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
   const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
@@ -72,7 +72,7 @@ function boot() {
   // Entgegenkommende Autos: Scheinwerfer, Hupe, Warnung am Rand, Rauch nach dem Unfall
   function oncoming(dt) {
     let near = 1e3; glows.forEach((g, i) => { const c = flow?.cars[i]; g.o.visible = !!c && !c.crashed; if (!c) return; const m = models[c.model], left = c.s - car.s;
-      if (c.crashed) { if (c.crashed < 6 && Math.random() < dt * 14) { v3.set((Math.random() - .5) * .8, .9, -1.4).applyMatrix4(m.body.matrixWorld); puffs.emit(v3.x, v3.y, v3.z, { size: .25, grow: 1, max: .8, spark: .2, vy: 1.1 }); } return; }
+      if (c.crashed) { if (c.crashed < 6 && Math.random() < dt * 14) { v3.set((Math.random() - .5) * .8, .9, m.eyes[2] + .3).applyMatrix4(m.body.matrixWorld); puffs.emit(v3.x, v3.y, v3.z, { size: .25, grow: 1, max: .8, spark: .2, vy: 1.1 }); } return; }
       g.set(m.body.matrixWorld, ...(m.eyes ?? [.54, .66, -2.1]), cam.position.distanceTo(m.root.position)); if (left > 0) near = Math.min(near, left); if (!c.honk && left < 75 && left > 0 && car.d > 0) { c.honk = true; snd.horn(); } });
     $('warn').classList.toggle('on', near < (LEVELS[flow?.level]?.warn ?? 210) && mode === 'drive');
   }
@@ -166,9 +166,10 @@ function boot() {
   function bang(k) { fire = k; snd.bang(Math.min(1, k * .75) * .55); if (!ink.calm) shake = Math.max(shake, k * .3); const s = Math.sin(car.phi), c = Math.cos(car.phi); for (const q of model.pipes) for (let i = 0; i < 5 * k; i++) { v3.set(q[0], q[1], q[2] + .1).applyMatrix4(model.body.matrixWorld); const b = 2 + Math.random() * 5, o = (Math.random() - .5) * 3; puffs.emit(v3.x, v3.y, v3.z, { size: .05 + Math.random() * .06, grow: 0, spark: 1, g: 8, vy: .5 + Math.random() * 2.2, max: .45, vx: -s * b + c * o, vz: c * b + s * o }); } }
   function pops(k) { fire = Math.max(fire, k); snd.bang(.16 + k * .12); const s = Math.sin(car.phi), c = Math.cos(car.phi), h = car.phi + car.beta; for (const q of model.pipes) for (let i = 0; i < 3; i++) { v3.set(q[0], q[1], q[2] + .1).applyMatrix4(model.body.matrixWorld); const b = 2 + Math.random() * 4; puffs.emit(v3.x, v3.y, v3.z, { size: .05 + Math.random() * .05, grow: 0, spark: 1, g: 8, vy: .5 + Math.random() * 1.6, max: .35, vx: s * car.v * .8 - Math.sin(h) * b, vz: -c * car.v * .8 + Math.cos(h) * b }); } }
   // Rauch aus der Motorhaube: erst hell und dünn, je kaputter desto dunkler und dichter
+  const motor = (m) => m.motor ?? (m.eyes ? m.eyes.slice(1) : [.69, -1.88]); // Höhe und Lage des Motors: vorne, beim Mini-Truck unter der Pritsche
   function engine(dt) {
     const k = clamp((car.harm - SMOKE) / (1 - SMOKE), 0, 1); if (car.harm < SMOKE || (puffT -= dt) > 0) return; puffT = .14 - k * .07;
-    const [, ey, ez] = model.eyes ?? [.54, .69, -1.88]; v3.set((Math.random() - .5) * .8, ey + .1, ez + .45 + Math.random() * .3).applyMatrix4(model.body.matrixWorld);
+    const [ey, ez] = motor(model); v3.set((Math.random() - .5) * .8, ey + .1, ez + .45 + Math.random() * .3).applyMatrix4(model.body.matrixWorld);
     puffs.emit(v3.x, v3.y, v3.z, { size: .2 + k * .1 + Math.random() * .1, grow: .7 + k * .4, max: .5 + k * .2, spark: .06 + k * .26, vy: 1 + Math.random() * .7, vx: Math.sin(car.phi) * car.v * .8 + (Math.random() - .5) * .8, vz: -Math.cos(car.phi) * car.v * .8 + (Math.random() - .5) * .8 });
   }
   function exhaust(dt) {
@@ -255,7 +256,7 @@ function boot() {
   function book() { run.m = car.s; const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: run.m }; store.set('best', all); } return { rec, best: b }; }
   function cash() { run.over = true; const pts = Math.round(run.chain * run.mult); run.score += pts; run.bestChain = Math.max(run.bestChain, pts); run.chain = 0; }
   function timeUp(broken = false) {
-    way = book(); world.goHome(); const o = CARS.map((_, i) => i).filter((i) => i !== sel && !flow?.cars.some((c) => c.model === i)), a = o.splice((Math.random() * o.length) | 0, 1)[0];
+    way = book(); world.goHome(); const o = CARS.map((_, i) => i).filter((i) => i !== sel), a = o.splice((Math.random() * o.length) | 0, 1)[0];
     abstellen([[a, 40.5, -4.7, 0], [o[(Math.random() * o.length) | 0], 47, -4.7, 0]]); // zwei andere stehen schon am Strassenrand
     toast(burning ? 'Car on fire' : broken ? 'Car wrecked' : 'Time up'); snd.blip([660, 550, 440], .12); const my = way; setTimeout(() => { if (way === my && mode === 'drive') toast('To the garage'); }, 1500);
   }
@@ -336,13 +337,13 @@ function boot() {
   addEventListener('pointerdown', () => { if ((park?.phase > 0 || blown?.t > 1.2) && document.body.dataset.mode === 'arrive') finish(); }); // Tippen zeigt das Ergebnis sofort
   const has = (...k) => k.some((x) => keys.has(x));
 
-  function nextCar() { const o = CARS.map((_, i) => i).filter((i) => i !== sel && !flow.cars.some((c) => c.model === i)), i = o[(Math.random() * o.length) | 0]; models[i].k = rainK; return [CARS[i], i]; }
+  function nextCar() { const o = FLEET.map((_, i) => CARS.length + i).filter((i) => !flow.cars.some((c) => c.model === i)), i = o[(Math.random() * o.length) | 0]; return [FLEET[i - CARS.length], i]; }
   function clash({ car: c, b }) { // Zusammenstoss mit dem Gegenverkehr: Funken zwischen den Autos
     const y = car.y + .5, x = (car.x + c.x) / 2, z = (car.z + c.z) / 2; for (let i = 0; i < Math.min(26, 6 + b); i++) puffs.emit(x, y, z, { size: .07 + Math.random() * .08, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 4, max: .6, vx: (Math.random() - .5) * 13, vz: (Math.random() - .5) * 13 });
     snd.boom(Math.min(1, .3 + b * .03));
   }
   // Motor fängt Feuer: das Auto ist kaputt und fährt brennend zur Garage
-  function ignite() { if (burning) return; burning = 1; car.harm = 1; snd.hit(500, .9, .9); if (way) toast('Car on fire'); for (let i = 0; i < 10; i++) flameAt((Math.random() - .5) * 1.1, 1, -1.3 - Math.random() * .6, .7 + Math.random() * .5); }
+  function ignite() { if (burning) return; burning = 1; car.harm = 1; snd.hit(500, .9, .9); if (way) toast('Car on fire'); for (let i = 0; i < 10; i++) flameAt((Math.random() - .5) * 1.1, 1, motor(model)[1] + Math.random() * .6, .7 + Math.random() * .5); }
   // Rauchendes Auto frontal in den Gegenverkehr: Feuerball, der Lauf ist an Ort und Stelle vorbei
   function explode() {
     if (!way) { cash(); way = book(); } mode = 'end'; document.body.dataset.mode = 'arrive'; release(); acc = 0; dark(); ink.clear(); toast(''); blown = { t: 0, side: Math.random() < .5 ? -1 : 1 }; burning = 1; car.harm = 1; wreck = true; lit = 0; car.v = Math.min(car.v, 5); orbE = -.5;
@@ -361,7 +362,7 @@ function boot() {
   // Flammen, Russ und Feuerschein, solange das Auto brennt; in der Garage geht das Feuer aus
   function fires(dt) {
     if (park?.phase > 0) burning = Math.max(.001, burning - (burning > .001 ? dt / 2.4 : 0)); const on = burning > .01; U.uBlaze.value += ((on ? burning * (blown ? .85 : .5) * (.8 + Math.random() * .35) + (blown ? Math.max(0, .6 - blown.t) : 0) : 0) - U.uBlaze.value) * Math.min(1, dt * 14); if (!on) return;
-    if ((blazeT -= dt) > 0) return; blazeT = blown ? .03 : .034; const l = model.eyes?.[2] ?? -1.9, z = blown ? l * .9 + Math.random() * -l * 1.5 : l + .35 + Math.random() * .7, y = blown && z > -.7 ? 1.15 : .82;
+    if ((blazeT -= dt) > 0) return; blazeT = blown ? .03 : .034; const l = model.motor ? model.motor[1] : model.eyes?.[2] ?? -1.9, z = blown ? (model.motor ? -1.1 + Math.random() * 2.4 : l * .9 + Math.random() * -l * 1.5) : l + .35 + Math.random() * .7, y = blown && z > -.7 ? 1.15 : .82;
     flameAt((Math.random() - .5) * 1.15, y, z, (blown ? .75 : .5) * (.7 + Math.random() * .7) * (.4 + burning * .6)); if (Math.random() < .28) { v3.set((Math.random() - .5) * .8, y + .7, z).applyMatrix4(model.body.matrixWorld); blaze.emit(v3.x, v3.y, v3.z, { size: .45, grow: .9, max: 1.1, spark: .46, vy: 2, vx: Math.sin(car.phi) * car.v * .7, vz: -Math.cos(car.phi) * car.v * .7 }); }
     if (Math.random() < .12) snd.hit(1500 + Math.random() * 2200, .04, .1);
   }

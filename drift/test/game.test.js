@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
-import { CARS, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
+import { CARS, FLEET, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
@@ -124,8 +124,8 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
   for (const level of ['off', 'low', 'medium', 'high']) { // links gefahren
     let n = 0, m = 0, most = 0;
     for (const [i, spec] of CARS.entries()) {
-      const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, () => -2.6), seen = new Set(); let u;
-      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [CARS[(i + 3) % 6], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
+      const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, () => -2.6), seen = new Set(); let u, w = i;
+      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [FLEET[w++ % 4], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
       m += c.s; n += seen.size;
     }
     per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 3);
@@ -133,7 +133,7 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
   assert.ok(per.off === 0 && per.low > .5 && per.low < 1.3 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
   for (const spec of CARS) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
     const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rnd), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hit = null, hits = 0, after = 0, stuck = 0;
-    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [CARS[0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
     console.log(spec.id, lane, 'Treffer', hits, 'Wucht', (hit?.b ?? 0).toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
     if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .43 && !F.cars.length && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
     if (lane === 3) assert.ok(outcome({ b: hit.b, before: 0 }, SMOKE) === 'dent' && c.harm >= SMOKE && outcome({ b: hit.b, before: c.harm }, SMOKE) === 'blast', spec.id + ' zweiter Frontalunfall muss explodieren');
@@ -142,8 +142,8 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
 });
 test('Gegenverkehr hoch, immer auf der falschen Seite: nichts bleibt stecken, alle halten vor Unfallwagen', () => {
   for (const [i, spec] of CARS.entries()) {
-    const t = new Track(20 + i), c = newCar(t, { ...spec }, false, 3), F = new Traffic(t, 'high', rng(i + 1)), H = human(.1, true, () => 3); let u, hits = 0, slow = 0, worst = 0;
-    for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [CARS[0], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
+    const t = new Track(20 + i), c = newCar(t, { ...spec }, false, 3), F = new Traffic(t, 'high', rng(i + 1)), H = human(.1, true, () => 3); let n = 0, u, hits = 0, slow = 0, worst = 0;
+    for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [FLEET[n++ % 4], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
     console.log(spec.id, 'Unfälle', hits, 'Strecke', c.s | 0, 'längster Stillstand', (worst / 120).toFixed(1) + 's'); assert.ok(hits > 3 && worst < 120 * 6 && c.s > 800);
   }
 });

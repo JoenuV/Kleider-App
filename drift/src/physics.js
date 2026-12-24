@@ -16,7 +16,12 @@ export const CARS = [
     top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },
   { id: 'miata', box: [1.98, .88], name: 'Miataaaaaaa', kind: 'Open-top roadster', note: 'Good at everything, bad at nothing.',
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
+  { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
+    top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
 ];
+// Womit der Gegenverkehr unterwegs ist: zwei weisse Kastenwagen und zwei blaue Mini-Pritschen, jeder mit eigenem Modell
+const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS[CARS.length - 1];
+export const FLEET = [TRUCK, KEI, TRUCK, KEI];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
