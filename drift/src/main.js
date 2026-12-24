@@ -32,7 +32,7 @@ function boot() {
   let puffT = 0, spit = 1, smoking = false, wreck = false; // Schaden: Motorrauch, Totalschaden; spit = bis zur nächsten Flamme im Drift
   let way = null, park = null, panE = 0, lit = 1, stand = []; // lit: Licht am eigenen Auto, geht nach dem Einparken aus
   const SHOW = 33; // Garage: das gewählte Auto steht auf der Strasse vor dem Laden
-  function abstellen(list) { stand = list; for (const [i, u, d, turn] of list) { const m = models[i], p = track.at(track.home + u), r = m.root; r.rotation.order = 'YXZ'; r.position.set(p.x + Math.cos(p.a) * d, p.y, p.z + Math.sin(p.a) * d); r.rotation.set(0, turn - p.a, 0); m.body.rotation.set(0, 0, 0); m.wheels.forEach((w) => { w.st.rotation.y = 0; }); m.pop?.(0); if (m.top) m.top(m.k = wet ? 1 : 0); m.brake(false); m.lights(0); r.updateMatrixWorld(); } }
+  function abstellen(list) { stand = list; for (const [i, u, d, turn] of list) { const m = models[i], p = track.at(track.home + u), r = m.root; r.rotation.order = 'YXZ'; r.position.set(p.x + Math.cos(p.a) * d, p.y, p.z + Math.sin(p.a) * d); r.rotation.set(0, turn - p.a, 0); m.body.rotation.set(0, 0, 0); m.wheels.forEach((w) => { w.st.rotation.y = 0; }); m.pop?.(0); if (m.top) m.top(m.k = wet ? 1 : 0); m.seat?.(false); m.brake(false); m.lights(0); r.updateMatrixWorld(); } }
   // Landschaft: 'zufall' wechselt unterwegs, sonst eine einzelne; seen = zuletzt angesagte
   let place = PLACES.includes(store.get('ort')) ? store.get('ort') : 'zufall', seen = '';
   const want = { vs, wet, place }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
@@ -75,7 +75,7 @@ function boot() {
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)), -h, 0);
     m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012, -.1, .1); m.body.rotation.x = (c.braking ? -.025 : .008) + launch * .035; if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
     for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / .31) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
-    m.pop?.(Math.max(0, popK)); cover(m, dt); m.brake((c.braking || mode === 'garage') && (c !== car || lit === 1)); m.lights(c === car ? lit : 1); r.updateMatrixWorld();
+    m.pop?.(Math.max(0, popK)); cover(m, dt); m.seat?.(true); m.brake((c.braking || mode === 'garage') && (c !== car || lit === 1)); m.lights(c === car ? lit : 1); r.updateMatrixWorld();
   }
   // Stoffverdeck: fährt bei Regen in gut anderthalb Sekunden zu, bei trockenem Wetter wieder auf; beim Gegner ist es schon in Position
   function cover(m, dt) { if (!m.top) return; const to = wet ? 1 : 0, k0 = m.k ?? 0; m.k = m === model ? k0 + clamp(to - k0, -dt / 1.6, dt / 1.6) : to; if (m === model && m.k !== k0) { if (k0 === 1 - to) snd.hit(500, .5, .25); if (m.k === to) snd.hit(1500, .06, .4); } m.top(m.k); }
