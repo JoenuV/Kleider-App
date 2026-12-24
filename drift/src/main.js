@@ -29,7 +29,8 @@ function boot() {
   let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
   const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
   // Rennen: vs = eingeschaltet, foeSel = gewählter Gegner (-1 zufällig), foe/foeM = sein Auto und Modell, duel = laufendes Rennen
-  let vs = store.get('rennen', false), foeSel = store.get('gegner', -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
+  let vs = store.get('rennen', false), free = store.get('endlos', false), // free = ohne Uhr
+     foeSel = store.get('gegner', -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
   // Heimweg nach Ablauf der Zeit: rec = neuer Rekord, best = alter; park = das Einparken neben dem Laden; stand = abgestellte Autos [Modell, Meter ab dem Laden, quer, Drehung]
   // Feuer nach einem Unfall mit rauchendem Motor: burning = Stärke des Brandes, blown = Explosion {t: Sekunden seither}
   let burning = 0, blown = null, blazeT = 0; blaze.m.uniforms.uS = puffs.m.uniforms.uS;
@@ -43,7 +44,8 @@ function boot() {
   let weather = SKIES.includes(store.get('wetter')) ? store.get('wetter') : 'zufall', rains = () => false, pour = false, rainK = 0;
   // Gegenverkehr: nur im Drift-Lauf, vier Stufen (früher nur an und aus). flow = Verkehr, jedes Auto darin kennt sein Modell
   let busy = store.get('verkehr', 'low'), flow = null; if (busy === false) busy = 'off'; if (!(busy in LEVELS)) busy = 'low';
-  const want = { vs, weather, place }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
+  let words = store.get('texte', true); // eingeblendete Texte beim Fahren
+  const want = { vs, free, weather, place }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
   const beams = Array.from({ length: MOST }, headlight), glows = beams.map(() => new Glow()), dark = () => { for (const g of glows) g.o.visible = false; $('warn').classList.remove('on'); }; for (const b of beams) scene.add(b); for (const g of glows) scene.add(g.o);
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
@@ -59,8 +61,8 @@ function boot() {
   const draw = () => (px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
-    vs = want.vs; weather = want.weather; place = want.place; seen = ''; rains = forecast(seed, mode === 'garage' && weather === 'zufall' ? 'klar' : weather); pour = rains(6); rainK = +pour; wet = pour; burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
-    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race, place); car = newCar(track, { ...CARS[sel] }, wet, -LANE); puffT = 0; smoking = wreck = false; run = newRun(wet); foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; flow = race || inn ? null : new Traffic(track, busy); abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beams.forEach((b, i) => (b.visible = race && !i));
+    vs = want.vs; free = want.free && !vs; weather = want.weather; place = want.place; seen = ''; rains = forecast(seed, mode === 'garage' && weather === 'zufall' ? 'klar' : weather); pour = rains(6); rainK = +pour; wet = pour; burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
+    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race, place); track.free = free; car = newCar(track, { ...CARS[sel] }, wet, -LANE); puffT = 0; smoking = wreck = false; run = newRun(wet, free); foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; flow = race || inn ? null : new Traffic(track, busy); abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beams.forEach((b, i) => (b.visible = race && !i));
     if (race) { const o = CARS.map((_, i) => i).filter((i) => i !== sel); foeI = foeSel >= 0 && foeSel !== sel ? foeSel : o[(Math.random() * o.length) | 0]; foe = newCar(track, rivalSpec(CARS[foeI], CARS[sel], .925 + Math.random() * .03), wet, LANE); foeM = models[foeI]; foeM.k = rainK; duel = new Duel(car, foe); } rainy(0);
     if (!same) world.reset(track, inn ? track.home + SHOW : 0); trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; air(99); pose(0); hud();
   }
@@ -72,7 +74,7 @@ function boot() {
   // Entgegenkommende Autos: Scheinwerfer, Hupe, Warnung am Rand, Rauch nach dem Unfall
   function oncoming(dt) {
     let near = 1e3; glows.forEach((g, i) => { const c = flow?.cars[i]; g.o.visible = !!c && !c.crashed; if (!c) return; const m = models[c.model], left = c.s - car.s;
-      if (c.crashed) { if (c.crashed < 6 && Math.random() < dt * 14) { v3.set((Math.random() - .5) * .8, .9, m.eyes[2] + .3).applyMatrix4(m.body.matrixWorld); puffs.emit(v3.x, v3.y, v3.z, { size: .25, grow: 1, max: .8, spark: .2, vy: 1.1 }); } return; }
+      if (c.crashed) { if (c.crashed < 6 && Math.random() < dt * 14) { v3.set((Math.random() - .5) * .8, .9, (m.eyes?.[2] ?? -1.9) + .3).applyMatrix4(m.body.matrixWorld); puffs.emit(v3.x, v3.y, v3.z, { size: .25, grow: 1, max: .8, spark: .2, vy: 1.1 }); } return; }
       g.set(m.body.matrixWorld, ...(m.eyes ?? [.54, .66, -2.1]), cam.position.distanceTo(m.root.position)); if (left > 0) near = Math.min(near, left); if (!c.honk && left < 75 && left > 0 && car.d > 0) { c.honk = true; snd.horn(); } });
     $('warn').classList.toggle('on', near < (LEVELS[flow?.level]?.warn ?? 210) && mode === 'drive');
   }
@@ -222,16 +224,17 @@ function boot() {
       if (e === 'mult') { snd.blip([520 + run.mult * 90], .09); $('mult').classList.remove('pop'); void $('mult').offsetWidth; $('mult').classList.add('pop'); }
     }
   }
-  let tt; function toast(s) { const t = $('toast'); t.textContent = s; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1300); }
+  let tt; function toast(s) { if (!words) return; const t = $('toast'); t.textContent = s; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1300); }
 
   const ticks = Array.from({ length: 16 }, () => $('rev').appendChild(document.createElement('i')));
   const txt = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
   function revs() { const u = Math.abs(car.v) / (car.spec.top + 5) * 5, g = Math.min(5, 1 + Math.floor(u)); const inG = u - (g - 1); gear = car.v < 1 ? 'N' : g; return clamp((g === 1 ? .12 + inG * .88 : .5 + inG * .5) + (car.drift ? .12 : 0), .1, 1); }
   function hud() {
     const r = mode === 'count' ? revving() : revs(), n = Math.round(r * 16); txt('kmh', String(Math.round(car.v * 3.6))); txt('gear', String(gear)); ticks.forEach((t, i) => t.classList.toggle('on', i < n));
-    document.body.classList.toggle('race', vs); txt('tl', duel ? 'Place' : way ? 'Garage' : 'Time'); txt('sl', duel ? 'Gap' : 'Score');
+    document.body.classList.toggle('race', vs); txt('tl', duel ? 'Place' : way ? 'Garage' : free ? 'Km driven' : 'Time'); txt('sl', duel ? 'Gap' : 'Score');
     if (duel) { const g = duel.gap, end = duel.end, first = duel.tFoe ? false : g >= 0; txt('time', first ? '1/2' : '2/2'); $('tb').classList.toggle('low', !first && mode === 'drive'); txt('score', (g < 0 ? '-' : '+') + num(Math.abs(g)) + ' m'); txt('dist', num(Math.max(0, end - car.s)) + ' m'); $('pm').style.left = clamp(car.s / end, 0, 1) * 100 + '%'; $('pf').style.left = clamp(foe.s / end, 0, 1) * 100 + '%'; }
-    else { const left = way ? Math.max(0, track.home + APPROACH - car.s) : run.gate - car.s; txt('time', way ? num(left) : run.time.toFixed(1)); $('time').parentElement.classList.toggle('low', !way && run.time < 8 && mode === 'drive'); txt('score', num(run.score)); txt('dist', num(Math.max(0, left)) + ' m'); }
+    else { const left = way ? Math.max(0, track.home + APPROACH - car.s) : run.gate - car.s; txt('time', way ? num(left) : free ? (car.s / 1000).toFixed(1) : run.time.toFixed(1)); $('time').parentElement.classList.toggle('low', !way && run.time < 8 && mode === 'drive'); txt('score', num(run.score)); txt('dist', free && !way ? '' : num(Math.max(0, left)) + ' m'); }
+    const hp = clamp(1 - car.harm, 0, 1), H = $('hp'), pc = Math.ceil(hp * 100); if (H.ariaValueNow !== String(pc)) { H.ariaValueNow = pc; H.firstElementChild.firstElementChild.style.width = pc + '%'; H.className = hp <= 1 - SMOKE ? (hp <= .3 ? 'low' : 'mid') : ''; }
     const on = run.chain > 0; $('chain').classList.toggle('on', on); if (on) { txt('mult', 'x' + run.mult); txt('pts', num(run.chain)); txt('deg', Math.round(Math.abs(car.beta) * 57.3) + '°'); }
     const c = track.corners.find((c) => c.end - 10 > car.s), d = c ? c.s - car.s : 999, show = mode === 'drive' && d < 130; $('note').classList.toggle('on', show);
     if (show) { $('arrow').style.transform = `scaleX(${c.dir})`; txt('kind', c.turn > 1.75 ? 'Hairpin' : c.radius < 58 ? 'Tight' : c.radius < 80 ? 'Medium' : 'Wide'); txt('in', d > 0 ? Math.round(d / 10) * 10 + ' m' : 'now'); }
@@ -247,18 +250,21 @@ function boot() {
     store.set('auto', sel);
   }
   const tally = (d) => d.w + (d.w === 1 ? ' win, ' : ' wins, ') + d.l + (d.l === 1 ? ' loss' : ' losses');
-  const key = () => CARS[sel].id + (weather === 'regen' ? '-regen' : '');
+  const key = () => CARS[sel].id + (weather === 'regen' ? '-regen' : '') + (free ? '-endlos' : '');
   const pick = (d) => { popK = -.6; idle = 0; sel = (sel + d + CARS.length) % CARS.length; models[sel].k = 0; garage(); snd.blip([440], .08); };
   function go() {
     snd.start(); mode = 'count'; ahead = 0; document.body.classList.remove('goal', 'lost'); dark(); setup((Math.random() * 1e9) | 0); close(); txt('again', vs ? 'Race again' : 'Run again'); document.body.dataset.mode = 'drive'; count = 3; popK = -2; flared = false; launch = fire = blast = 0; document.body.classList.add('intro', 'wait'); beat(3); const runs = store.get('fahrten', 0); store.set('fahrten', runs + 1); $('hint').classList.toggle('on', runs < 3); input.steer = 0; input.drift = input.brake = false; release();
   }
   // Zeit abgelaufen: Punkte sind gezählt, weiterfahren in die Stadt bis zum Laden
-  function book() { run.m = car.s; const all = store.get('best', {}), b = all[key()], rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: run.m }; store.set('best', all); } return { rec, best: b }; }
+  function book() { run.m = car.s; const all = store.get('best', {}), b = run.old === undefined ? (run.old = all[key()] ?? null) : run.old, rec = !b || run.score > b.score; if (rec) { all[key()] = { score: run.score, m: run.m }; store.set('best', all); } return { rec, best: b }; }
   function cash() { run.over = true; const pts = Math.round(run.chain * run.mult); run.score += pts; run.bestChain = Math.max(run.bestChain, pts); run.chain = 0; }
+  // Endlos: beim Pausieren schon sichern (die App kann jederzeit geschlossen werden), beim Verlassen samt laufender Kette
+  const stash = () => { if (free && !run.over && run.score > 0) book(); };
+  const leave = () => { if (free && mode === 'pause' && !run.over) { cash(); if (run.score > 0) book(); } };
   function timeUp(broken = false) {
-    way = book(); world.goHome(); const o = CARS.map((_, i) => i).filter((i) => i !== sel), a = o.splice((Math.random() * o.length) | 0, 1)[0];
+    way = book(); world.goHome(); const o = CARS.map((_, i) => i).filter((i) => i !== sel && !flow?.cars.some((c) => c.model === i)), a = o.splice((Math.random() * o.length) | 0, 1)[0];
     abstellen([[a, 40.5, -4.7, 0], [o[(Math.random() * o.length) | 0], 47, -4.7, 0]]); // zwei andere stehen schon am Strassenrand
-    toast(burning ? 'Car on fire' : broken ? 'Car wrecked' : 'Time up'); snd.blip([660, 550, 440], .12); const my = way; setTimeout(() => { if (way === my && mode === 'drive') toast('To the garage'); }, 1500);
+    toast(burning ? 'Car on fire' : broken ? 'Car wrecked' : free ? 'Score saved' : 'Time up'); snd.blip([660, 550, 440], .12); const my = way; setTimeout(() => { if (way === my && mode === 'drive') toast('To the garage'); }, 1500);
   }
   // Motor aus, eine halbe Sekunde später klackt der Schalter und das Licht erlischt
   function lights(dt) { park.off = (park.off ?? 0) + dt; if (park.off > .5) { if (lit === 1) snd.hit(1800, .04, .35); lit = Math.max(0, lit - dt * 7); } }
@@ -277,25 +283,26 @@ function boot() {
     const rows = [[won ? 'Ahead by' : 'Behind by', my.margin.toFixed(1) + ' s'], ['Top speed', Math.round(my.top * 3.6) + ' km/h'], [rec ? 'New best' : 'Best', clock(d.t)], ['Races won', d.w + ' of ' + (d.w + d.l)]];
     $('endl').innerHTML = rows.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join(''); setTimeout(() => { if (duel === my && mode === 'end') { $('count').classList.remove('on'); document.body.dataset.mode = 'end'; } }, 2600);
   }
-  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
-  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = $('restart').onclick = go; $('home').onclick = $('quit').onclick = garage; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
+  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); if (!duel && !way) stash(); $('heim').hidden = !free || !!way || pause.was !== 'drive'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
+  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = go; $('restart').onclick = () => { leave(); go(); }; $('home').onclick = garage; $('quit').onclick = () => { leave(); garage(); }; $('heim').onclick = () => { snd.start(); cash(); pause(false); }; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
   // Einstellungen: alles an einem Ort, erreichbar aus Garage, Pause und Ergebnis
   let tip = '';
   function options() {
     const on = (id, v) => $(id).setAttribute('aria-pressed', v), off = store.get('stumm', false), r = foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random';
-    on('solo', !want.vs); on('race', want.vs); on('dry', want.weather === 'klar'); on('wet', want.weather === 'regen'); on('mix', want.weather === 'zufall'); for (const l in LEVELS) on('t-' + l, busy === l); on('smooth', !px); on('pixel', px); on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); $('rival').disabled = !want.vs; snd.mute(!off);
-    store.set('rennen', want.vs); store.set('gegner', foeSel); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('ort', want.place);
-    txt('sum', [want.vs ? 'Race vs ' + r : 'Drift run', { klar: 'Clear', regen: 'Rain', zufall: 'Changing weather' }[want.weather], ...(want.place === 'zufall' ? [] : [ortName()]), ...(px ? ['Pixel art'] : []), ...(off ? ['Sound off'] : [])].join(' / '));
+    on('solo', !want.vs && !want.free); on('free', !want.vs && want.free); on('race', want.vs); on('dry', want.weather === 'klar'); on('wet', want.weather === 'regen'); on('mix', want.weather === 'zufall'); for (const l in LEVELS) on('t-' + l, busy === l); on('smooth', !px); on('pixel', px); on('words', words); on('nowords', !words); document.body.classList.toggle('still', !words); ink.mute = !words; on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); $('rival').disabled = !want.vs; snd.mute(!off);
+    store.set('rennen', want.vs); store.set('endlos', want.free); store.set('gegner', foeSel); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('texte', words); store.set('ort', want.place);
+    txt('sum', [want.vs ? 'Race vs ' + r : want.free ? 'Infinite' : 'Drift run', { klar: 'Clear', regen: 'Rain', zufall: 'Changing weather' }[want.weather], ...(want.place === 'zufall' ? [] : [ortName()]), ...(px ? ['Pixel art'] : []), ...(words ? [] : ['No pop-ups']), ...(off ? ['Sound off'] : [])].join(' / '));
     txt('tip', tip || (mode !== 'garage' && later() ? 'Your changes start with the next run.' : ''));
   }
-  const later = () => want.vs !== vs || want.weather !== weather || want.place !== place, ortName = () => (want.place === 'zufall' ? 'Random' : BIOMES[want.place].name);
-  const TIPS = { solo: 'Drift for points and reach the time gates. When time is up, drive on to the garage.', race: 'One against one down the pass. The finish is in the city.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25 and 2 s more per gate.', mix: 'Rain comes and goes while you drive.', 't-off': 'No oncoming cars.', 't-low': 'A car comes towards you now and then in drift runs. Stay left.', 't-medium': 'Regular oncoming traffic. A smoking car that crashes head-on blows up.', 't-high': 'Busy road, hardly a break. A smoking car that crashes head-on blows up.' };
+  const later = () => want.vs !== vs || (!want.vs && want.free !== free) || want.weather !== weather || want.place !== place, ortName = () => (want.place === 'zufall' ? 'Random' : BIOMES[want.place].name);
+  const TIPS = { solo: 'Drift for points and reach the time gates. When time is up, drive on to the garage.', free: 'No timer, no gates. Drive as long as you like. Pause and tap Drive home to finish.', race: 'One against one down the pass. The finish is in the city.', words: 'Points, warnings and manga words pop up while you drive.', nowords: 'Nothing pops up while you drive. Oncoming cars still honk.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25, and 2 s more per gate in drift runs.', mix: 'Rain comes and goes while you drive.', 't-off': 'No oncoming cars.', 't-low': 'A car comes towards you now and then, but not in races. Stay left.', 't-medium': 'Regular oncoming traffic. A smoking car that crashes head-on blows up.', 't-high': 'Busy road, hardly a break. A smoking car that crashes head-on blows up.' };
   const change = (id, f) => { $(id).onclick = () => { snd.start(); f(); tip = id === 'place' ? (want.place === 'zufall' ? 'The landscape changes at random while you drive.' : BIOMES[want.place].tip) : TIPS[id] || ''; if (mode === 'garage') garage(); else { if (tip && later() && !id.startsWith('t-')) tip += ' From your next start.'; options(); } snd.blip([520], .08); }; };
-  change('solo', () => { want.vs = false; }); change('race', () => { want.vs = true; }); change('dry', () => { want.weather = 'klar'; }); change('wet', () => { want.weather = 'regen'; }); change('mix', () => { want.weather = 'zufall'; });
+  change('solo', () => { want.vs = want.free = false; }); change('free', () => { want.vs = false; want.free = true; }); change('race', () => { want.vs = true; }); change('dry', () => { want.weather = 'klar'; }); change('wet', () => { want.weather = 'regen'; }); change('mix', () => { want.weather = 'zufall'; });
   for (const l in LEVELS) change('t-' + l, () => { busy = l; if (!way) flow?.set(l, car.s); });
   change('place', () => { want.place = PLACES[(PLACES.indexOf(want.place) + 1) % PLACES.length]; });
   change('rival', () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); });
   const look = (v) => { px = v; resize(); draw(); }; change('smooth', () => look(false)); change('pixel', () => look(true));
+  change('words', () => { words = true; }); change('nowords', () => { words = false; $('toast').classList.remove('show'); ink.clear(); });
   change('loud', () => store.set('stumm', false)); change('mute', () => store.set('stumm', true));
   function close() { delete document.body.dataset.panel; tip = ''; }
   for (const b of document.querySelectorAll('.set')) b.onclick = () => { tip = ''; options(); document.body.dataset.panel = 'settings'; };
@@ -337,7 +344,11 @@ function boot() {
   addEventListener('pointerdown', () => { if ((park?.phase > 0 || blown?.t > 1.2) && document.body.dataset.mode === 'arrive') finish(); }); // Tippen zeigt das Ergebnis sofort
   const has = (...k) => k.some((x) => keys.has(x));
 
-  function nextCar() { const o = FLEET.map((_, i) => CARS.length + i).filter((i) => !flow.cars.some((c) => c.model === i)), i = o[(Math.random() * o.length) | 0]; return [FLEET[i - CARS.length], i]; }
+  // Halb Lieferwagen und Mini-Trucks, halb die anderen Autos aus der Garage; der Mini-Truck hat schon eigene Modelle
+  function nextCar() {
+    const haul = Math.random() < .5, o = models.map((_, i) => i).filter((i) => (i >= CARS.length) === haul && i !== sel && CARS[i]?.id !== 'kei' && !flow.cars.some((c) => c.model === i)), i = o[(Math.random() * o.length) | 0];
+    models[i].k = rainK; return [CARS[i] ?? FLEET[i - CARS.length], i];
+  }
   function clash({ car: c, b }) { // Zusammenstoss mit dem Gegenverkehr: Funken zwischen den Autos
     const y = car.y + .5, x = (car.x + c.x) / 2, z = (car.z + c.z) / 2; for (let i = 0; i < Math.min(26, 6 + b); i++) puffs.emit(x, y, z, { size: .07 + Math.random() * .08, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 4, max: .6, vx: (Math.random() - .5) * 13, vz: (Math.random() - .5) * 13 });
     snd.boom(Math.min(1, .3 + b * .03));

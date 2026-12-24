@@ -119,13 +119,14 @@ test('Wetter: Regen kommt und geht, trocken ist es öfter, klar und Regen bleibe
   console.log('nass', (wet / n).toFixed(2), 'Wechsel je 9 km', (turns / 200).toFixed(1), 'Start im Regen', starts / 200); assert.ok(wet / n > .25 && wet / n < .45 && turns / 200 > 5 && starts > 15 && starts < 70);
   const r = [0, .5, 1].map((w) => { const t = new Track(2), c = newCar(t, CARS[1], w); c.v = 20; for (let i = 0; i < 60; i++) step(c, { steer: .5 }, 1 / 120); return c.phi; }); assert.ok(r[0] > r[1] && r[1] > r[2]);
 });
+const MIX = [...FLEET, ...CARS]; // was entgegenkommen kann
 test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
   const rnd = rng(5), per = {};
   for (const level of ['off', 'low', 'medium', 'high']) { // links gefahren
     let n = 0, m = 0, most = 0;
     for (const [i, spec] of CARS.entries()) {
       const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, () => -2.6), seen = new Set(); let u, w = i;
-      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [FLEET[w++ % 4], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
+      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [MIX[w++ % MIX.length], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
       m += c.s; n += seen.size;
     }
     per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 3);
@@ -143,7 +144,15 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
 test('Gegenverkehr hoch, immer auf der falschen Seite: nichts bleibt stecken, alle halten vor Unfallwagen', () => {
   for (const [i, spec] of CARS.entries()) {
     const t = new Track(20 + i), c = newCar(t, { ...spec }, false, 3), F = new Traffic(t, 'high', rng(i + 1)), H = human(.1, true, () => 3); let n = 0, u, hits = 0, slow = 0, worst = 0;
-    for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [FLEET[n++ % 4], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
+    for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [MIX[n++ % MIX.length], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
     console.log(spec.id, 'Unfälle', hits, 'Strecke', c.s | 0, 'längster Stillstand', (worst / 120).toFixed(1) + 's'); assert.ok(hits > 3 && worst < 120 * 6 && c.s > 800);
   }
+});
+
+test('Endlos: keine Uhr und keine Tore, Punkte zählen, die Strecke hält auch nach 100 km', () => {
+  const track = new Track(3), c = newCar(track, CARS[0], false), run = newRun(false, true), bot = makeBot();
+  while (run.t < 600) { track.ensure(c.s + 400); step(c, bot(c), 1 / 120); assert.ok(!score(run, c, 1 / 120).includes('gate')); assert.ok(!run.over); }
+  assert.ok(c.s > 12000 && run.score > 1000 && run.gates === 0);
+  track.ensure(100400); for (let s = 0; s < 100000; s += 50) { const p = track.at(s); assert.ok(Number.isFinite(p.x + p.y + p.z) && Math.abs(p.a) < 1.7); }
+  track.goHome(99960); assert.ok(track.home > 99960 && track.length > track.home + 400);
 });

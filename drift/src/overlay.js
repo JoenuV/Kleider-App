@@ -12,7 +12,7 @@ const G = { // Striche: x1,y1,x2,y2,Breite
 export class Overlay {
   constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.s = []; this.f = []; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
   size(w, h, r) { this.w = w; this.h = h; this.cv.width = w * r; this.cv.height = h * r; this.r = r; }
-  shout(chars, x, y, size, rot, life = .8) { this.s.push({ chars, x, y, size, rot, life, max: life }); if (this.s.length > 4) this.s.shift(); }
+  shout(chars, x, y, size, rot, life = .8) { if (this.mute) return; this.s.push({ chars, x, y, size, rot, life, max: life }); if (this.s.length > 4) this.s.shift(); }
   star(x, y, size, life = .3) { this.f.push({ x, y, size, life, max: life }); } // Aufblitzen der Scheinwerfer
   clear() { this.s = []; this.f = []; }
   glyph(k, z, jit) {

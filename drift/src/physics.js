@@ -127,8 +127,9 @@ function project(c) {
 
 // Zeitangriff mit Punktekette
 export const GATE = 700;
-export function newRun(wet) {
-  return { time: 38, t: 0, gate: GATE, gates: 0, score: 0, chain: 0, chainT: 0, mult: 1, held: 0, bestChain: 0, top: 0, wet: +wet, over: false };
+// free: endloser Lauf ohne Uhr und ohne Zeittore
+export function newRun(wet, free = false) {
+  return { free, time: free ? Infinity : 38, t: 0, gate: free ? Infinity : GATE, gates: 0, score: 0, chain: 0, chainT: 0, mult: 1, held: 0, bestChain: 0, top: 0, wet: +wet, over: false };
 }
 export function score(run, c, dt) {
   const ev = [];

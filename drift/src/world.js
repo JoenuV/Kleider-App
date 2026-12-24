@@ -143,7 +143,7 @@ export class World {
     const roof = [.2, .23, .33]; for (const f of [-1, 1]) solid.quad(Q(-6, f * 4.4, 2.3), Q(6, f * 4.4, 2.3), Q(4.4, 0, 5.4), Q(-4.4, 0, 5.4), undefined, roof); for (const u of [-1, 1]) solid.quad(Q(u * 6, -4.4, 2.3), Q(u * 6, 4.4, 2.3), Q(u * 4.4, 0, 5.4), Q(u * 4.4, 0, 5.4), undefined, roof.map((v) => v * .8)); box(-4.6, 4.6, -.25, .25, 5.3, 5.7, [.09, .1, .15]); }
   }
   gate(G, i0, pt) { // Zeittor, im Rennen Ortstafel und Ziel
-    const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.city ? [...(T.biome(T.city - 2) === 'stadt' ? [] : [[T.city - 2, 1]]), ...(T.finish ? [[T.finish, 2]] : [])] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
+    const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.city ? [...(T.biome(T.city - 2) === 'stadt' ? [] : [[T.city - 2, 1]]), ...(T.finish ? [[T.finish, 2]] : [])] : T.free ? [] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
     for (const [s, k] of l) if (on(s)) {
       const n = T.nodes[s / STEP], a = pt(n, -W - .4, 4.6), b = pt(n, W + .2, 4.6), B = new Buf(), P = new Buf();
       B.quad(a, b, [b[0], b[1] + 1.5, b[2]], [a[0], a[1] + 1.5, a[2]]); G.add(B.mesh(this.gateMat[k]));

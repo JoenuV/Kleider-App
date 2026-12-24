@@ -13,13 +13,13 @@ npm test        # Testfahrer fährt alle Autos, trocken und nass, und jedes Duel
 npm run build
 ```
 
-Zwei Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht es weiter in die Stadt bis zum Parkplatz neben dem Laden, `src/shop.js`) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
+Drei Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht es weiter in die Stadt bis zum Parkplatz neben dem Laden, `src/shop.js`), «Infinite» (ohne Uhr und Zeittore, eigene Bestliste; Schluss ist über «Drive home» in der Pause oder wenn das Auto kaputt ist) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
 
 Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
-Gegenverkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwagen in `src/img/ads.webp`): weisse Kastenwagen und blaue Mini-Pritschen (`FLEET` in `src/physics.js`), nur im Drift-Lauf, unter «Settings / Traffic» Off, Low (knapp 1 Auto pro Kilometer), Medium (gut 2) oder High (etwa 6, bis zu drei zugleich). Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
+Gegenverkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwagen in `src/img/ads.webp`): weisse Kastenwagen und blaue Mini-Pritschen (`FLEET` in `src/physics.js`), dazu die anderen Autos aus der Garage, nicht im Rennen, unter «Settings / Traffic» Off, Low (knapp 1 Auto pro Kilometer), Medium (gut 2) oder High (etwa 6, bis zu drei zugleich). Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
 
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 
