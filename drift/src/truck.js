@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lerp, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
+import ADS from './img/ads.webp';
 // Zwei Frontlenker nach Fotos: blauer Mini-Pritschenwagen (auch fahrbar) und weisser Kastenwagen (nur Verkehr)
 const TRIM = 0x11131b, INNER = 0x0a0c12, FRAME = 0x1b1e28, ALU = 0xb4bbc9, X2 = [-1, 1];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -96,6 +97,10 @@ export function buildKei() {
   return { root, body, wheels, tails: [tail], eyes: [.48, .755, -1.66], motor: [.85, .1], pipes: [[.3, .33, 1.67, .8]], lamps: X2.map((x) => new THREE.Vector3(x * .58, .53, 1.67)), brake(on) { tail.map = on ? hot.map : dim.map; } };
 }
 
+// Drei Werbeplakate nebeneinander in einem Bild (1390 x 640); Material nur einmal für alle Kastenwagen
+const AD = [0, 502, 953, 1390], H = 640; let ads;
+const posters = () => { if (ads) return ads; let ctx; ads = paint(AD[3], H, (x, w, h) => { ctx = x; x.fillStyle = '#dfe4f0'; x.fillRect(0, 0, w, h); }); ads.color.set(0xdde1ee); ads.map.anisotropy = 8; const i = new Image(); i.onload = () => { ctx.drawImage(i, 0, 0); ads.map.needsUpdate = true; }; i.src = ADS; return ads; };
+
 export function buildTruck() {
   const { root, body } = shell(), WHITE = 0xe9edf6, ZF = -1.42, ZR = .95, R = .335, W = .86;
   const gloss = basic(TRIM), inner = basic(INNER), grey = basic(0x3a3e4c), amber = basic(0xe2701c), alu = basic(ALU);
@@ -120,6 +125,8 @@ export function buildTruck() {
   const a = new Mesh(), T = .05; for (const x of X2) { a.box(T, .1, L + .03, x * B, y1 - .04, zm, ALU); a.box(T, .13, L + .03, x * B, y0 + .06, zm, ALU); for (const z of [z0, z1]) a.box(T + .01, y1 - y0, .1, x * B, (y0 + y1) / 2, z + (z < 0 ? .04 : -.04), ALU); } for (const z of [z0, z1]) { a.box(B * 2, .1, T, 0, y1 - .04, z, ALU); a.box(B * 2, .12, T, 0, y0 + .055, z, ALU); } add(body, a, .009, true);
   for (const z of [z0 - .027, z1 + .027]) body.add(patch([-.7, .7].map((x) => flat(x - .06, x + .06, y1 - .06, y1 - .02, z)), z < 0 ? amber : basic(0xc01f26)));
   for (const x of X2) { const e = x * (B + .028); body.add(patch([wall(e, z0 + .25, z0 + .35, y1 - .06, y1 - .025)], amber), patch([wall(e, z1 - .35, z1 - .25, y1 - .06, y1 - .025)], basic(0xc01f26)), patch([1, 1.62, 2.24].map((y) => wall(e + x * .006, z1 - .1, z1 + .01, y, y + .1)), grey), patch([wall(x * (B + .004), 1.6, 1.64, .95, 1.03)], grey)); }
+  // Plakate auf beiden Seiten, von links nach rechts lesbar (rechts am Wagen läuft links nach hinten)
+  { const h = 1.32, y = 1.09, gap = .05, k = h / H, q = [], rim = [], uv = [], all = AD[3] * k + 2 * gap; for (const x of X2) for (let i = 0; i < 3; i++) { const u0 = AD[i], u1 = AD[i + 1], l = -all / 2 + u0 * k + i * gap, r = l + (u1 - u0) * k, e = x * (B + .012), z = (v) => zm - x * v; q.push([[e, y, z(l)], [e, y, z(r)], [e, y + h, z(r)], [e, y + h, z(l)]]); uv.push([[u0 / AD[3], 0], [u1 / AD[3], 0], [u1 / AD[3], 1], [u0 / AD[3], 1]]); const t = .012, f = x * (B + .006); rim.push([[f, y - t, z(l - t)], [f, y - t, z(r + t)], [f, y + h + t, z(r + t)], [f, y + h + t, z(l - t)]]); } body.add(patch(rim, inner), patch(q, posters(), uv)); }
   { const e = z1 + .004; body.add(patch([flat(-.008, .008, y0 + .12, y1 - .1, e)], inner), patch([-.62, -.12, .12, .62].map((x) => flat(x - .014, x + .014, y0 + .1, y1 - .08, e + .012)), basic(0x7d869b)), patch([-.37, .37].map((x) => flat(x - .2, x + .2, 1.2, 1.23, e + .016)), basic(0x7d869b))); }
   // Rahmen und alles, was darunter hängt
   const u = new Mesh(); for (const x of X2) { u.box(.09, .15, 4.3, x * .38, .66, .1, FRAME); u.box(.3, .02, .86, x * .74, .755, ZR, TRIM); u.box(.3, .4, .025, x * .74, .5, ZR + .45, TRIM); u.box(.05, .26, .05, x * .55, .55, 2.28, 0x343947); }

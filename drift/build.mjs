@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const root = new URL('.', import.meta.url), at = (p) => new URL(p, root);
-const r = await build({ entryPoints: [at('src/main.js').pathname], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'inline', charset: 'utf8' });
+const r = await build({ entryPoints: [at('src/main.js').pathname], bundle: true, minify: true, format: 'iife', target: 'es2020', write: false, legalComments: 'inline', loader: { '.webp': 'dataurl' }, charset: 'utf8' });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), tpl = readFileSync(at('src/index.html'), 'utf8').replace('FONTDATA', readFileSync(at('src/font/nightpass.woff2')).toString('base64'));
 const page = (head) => tpl.replace('<!--PWA-->', () => head).replace('/*GAME*/', () => js);
 writeFileSync(at('nightpass.html'), page(''));
