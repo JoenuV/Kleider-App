@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
-import { CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
+import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
-import { BIOMES, PLACES, ZONE } from '../src/biome.js';
+import { BIOMES, PLACES, ZONE, bay } from '../src/biome.js';
 import { forecast } from '../src/weather.js';
 import { Traffic, outcome } from '../src/traffic.js';
 import { Mob, FULL, RUSH, smash } from '../src/rumble.js';
@@ -20,9 +20,9 @@ export function play(seed, spec, wet, input = makeBot(), max = 400) {
     track.ensure(c.s + 400);
     step(c, input(c), 1 / 120); score(run, c, 1 / 120);
     if (c.hit) hits++;
-    const e = reach(c, track.at(c.s)); worst = Math.max(worst, e.right - HALF_W, -HALF_W - e.left);
+    const e = reach(c, track.at(c.s)); worst = Math.max(worst, e.right - HALF_W, e.out - (HALF_W - WALL)); // out: über der Leitplanke links, am Rastplatz steht sie weiter weg
     if (c.drift) driftT += 1 / 120;
-    assert.ok(Number.isFinite(c.x + c.z + c.v + c.s) && Math.abs(c.d) <= HALF_W);
+    assert.ok(Number.isFinite(c.x + c.z + c.v + c.s) && c.d <= HALF_W && c.d >= -HALF_W - track.bay(c.s));
   }
   assert.ok(worst < 0.05, 'Karosserie in der Wand: ' + worst.toFixed(2)); return { worst: +worst.toFixed(3), hits, m: Math.round(c.s), t: Math.round(run.t), score: run.score, driftT: Math.round(driftT), top: Math.round(run.top * 3.6), gates: run.gates };
 }
@@ -218,12 +218,27 @@ test('Berg: Szenen kommen gemischt, nur mitten im Berg, und nichts ragt in die F
   for (let s = 1; s < 60; s++) {
     const t = new Track(s * 7717, false, s % 2 ? 'berg' : 'zufall'); t.ensure(4000); assert.equal(t.scene(0) ?? t.scene(1), null);
     for (let k = 0; k < 60; k++) {
-      const S = t.scene(k); if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
+      const S = t.scene(k); if (S === 'tank') { assert.equal(t.biome(k * 60), 'vorort'); continue; } if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
       const pts = [], quad = (...q) => pts.push(...q.slice(0, 4)), B = { quad }, i0 = k * SEG, prof = Array.from({ length: SEG + 1 }, (_, i) => t.profile(k * 60 + Math.min(59.99, i * 2))), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
       const tube = (i, d, h0, h1, R, c, R1 = R, N = 6, off = 0) => { const n = t.node(i), e = pt(n, d, h0); for (const q of [-R, R]) for (const h of [h0, h1]) { const p = pt(n, d + q, h); pts.push([p[0] + Math.sin(n.a) * off, p[1], p[2] - Math.cos(n.a) * off]); } }, beam = (i, d0, d1, h0, h1) => pts.push(pt(t.node(i), d0, h0), pt(t.node(i), d1, h1)), board = (i, d, h, w) => { const n = t.node(i); pts.push(pt(n, d - w / 2, h), pt(n, d + w / 2, h)); };
       buildHill({ T: t, r: rng(k * 7919 + 13), i0, n: SEG, W, gy: (i, d) => (d > 0 ? prof[i - i0].w : 0), board, tube, beam, solid: B, town: B, pt, S0: k * 60 }, S); assert.ok(pts.length > 20);
-      for (const p of pts) { let best = 1e9, n; for (let i = i0 - 2; i <= i0 + SEG + 2; i++) { const q = t.node(i), e = (p[0] - q.x) ** 2 + (p[2] - q.z) ** 2; if (e < best) { best = e; n = q; } } const d = (p[0] - n.x) * Math.cos(n.a) + (p[2] - n.z) * Math.sin(n.a), h = p[1] - n.y; assert.ok(p.every(Number.isFinite)); assert.ok(h > 5 || Math.abs(d) > W - .1, `${S}: d ${d.toFixed(2)} h ${h.toFixed(2)}`); }
+      for (const p of pts) { let best = 1e9, n, u = 0; for (let i = i0 - 2; i <= i0 + SEG + 2; i++) { const q = t.node(i), e = (p[0] - q.x) ** 2 + (p[2] - q.z) ** 2; if (e < best) { best = e; n = q; u = (i - i0) * 2; } } const d = (p[0] - n.x) * Math.cos(n.a) + (p[2] - n.z) * Math.sin(n.a), h = p[1] - n.y; assert.ok(p.every(Number.isFinite)); assert.ok(h > 5 || Math.abs(d) > W - .1 && (d > 0 || S !== 'rast' || h < .06 || -d > W + bay(u) - .8), `${S}: d ${d.toFixed(2)} h ${h.toFixed(2)}`); }
     }
   }
   for (const S of ['dorf', 'hof', 'rast', 'galerie', 'schrein']) assert.ok(seen[S] > all * .02, S); assert.ok(seen.null > all * .35 && seen.null < all * .75);
+});
+test('Rastplatz und Tankstelle: man kann hineinfahren, parken, weiterfahren; nur die Tankstelle repariert', () => {
+  let n = 0; for (const [place, name] of [['berg', 'rast'], ['vorort', 'tank']]) for (const spec of CARS) for (let s = 1; s < 5; s++) {
+    const t = new Track(s * 911, false, place); let k = 2; while (k < 200 && t.scene(k) !== name) k++; assert.equal(t.scene(k), name); t.ensure(k * 60 + 900); const a = k * 60, id = `${spec.id} ${name} ${s}`;
+    assert.ok(t.bay(a) === 0 && t.bay(a + 60) === 0 && t.bay(a + 28) > 9); const c = newCar(t, spec, false, 0, a - 60), run = newRun(false); c.v = 18; c.harm = .5; let clock = 0;
+    const go = (sec, f) => { for (let i = 0; i < sec * 120; i++) { step(c, f(), 1 / 120); score(run, c, 1 / 120); const e = reach(c, t.at(c.s)); assert.ok(e.out < .05 && e.right < HALF_W + .05, id + ' in der Wand ' + e.out); } };
+    const lane = (d) => () => ({ steer: Math.max(-1, Math.min(1, ((d - c.d) * .09 - (c.phi - t.at(c.s).a)) * 5)), brake: c.v > 10 && c.s < a + 26, drift: false });
+    for (let i = 0; i < 1200 && c.s < a + 22; i++) go(1 / 120, lane(c.s < a + 3 ? -3.5 : -11)); const h = c.harm; go(1.5, () => ({ steer: 0, brake: true, drift: false })); assert.ok(c.rest, `${id} parkt nicht: s ${c.s - a} d ${c.d} v ${c.v}`); clock = run.time;
+    go(5, () => ({ steer: 0, brake: false, drift: false })); assert.equal(c.v, 0, id + ' rollt weg'); assert.equal(run.time, clock, 'Uhr läuft'); if (name === 'tank') assert.equal(c.harm, 0); else assert.ok(c.harm >= h);
+    go(.3, () => ({ steer: .6, brake: false, drift: false })); go(12, () => ({ ...lane(0)(), brake: c.v > 12 })); assert.ok(c.s > a + 90 && c.d > -HALF_W, `${id} kommt nicht hinaus: ${c.s - a} ${c.d}`); if (name === 'tank') assert.ok(c.harm < .12, id + ' Schaden beim Hinausfahren ' + c.harm); n++;
+  }
+  assert.equal(n, CARS.length * 8);
+  let z = 0, have = 0; for (let s = 1; s < 80; s++) { const t = new Track(s * 31, false, 'zufall'); for (let q = 0; q < 14; q++) if (t.biome(q * ZONE + 1) === 'vorort') { z++; const l = []; for (let j = 0; j < 10; j++) if (t.scene(q * 10 + j) === 'tank') l.push(j); assert.ok(l.length < 2); if (l.length) have++; } }
+  for (let s = 1; s < 30; s++) { const t = new Track(s * 13, false, 'vorort'), l = []; for (let k = 0; k < 120; k++) if (t.scene(k) === 'tank') l.push(k); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > 9, 'Tankstellen zu dicht'); assert.ok(l.length > 2); }
+  console.log('Tankstellen in', have, 'von', z, 'Vorstädten'); assert.ok(have > z * .55);
 });

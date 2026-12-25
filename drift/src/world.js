@@ -58,7 +58,7 @@ export class World {
   goHome() { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP); this.paint(); }
   paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex()); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
   build(k) {
-    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0), scene = bio === 'berg' ? T.scene(k) : null;
+    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0), scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
     if (bio === 'stadt') {
@@ -82,7 +82,7 @@ export class World {
       // Leitplanke, im Bambuswald stattdessen beidseits ein Zaun
       for (const f of [-1, 1]) {
         if (bio === 'bambus') { const o = f * (W + (f > 0 && Math.max(A.w, B.w) > .12 ? -.03 : .04)); strip(fence, o, -.05, o + f * .04, 1.5, [0, s, 1.5, s, 1.5, e, 0, e]); continue; }
-        if (bio === 'vorort' || (f > 0 && Math.max(A.w, B.w) > .5) || (scene === 'hof' && f < 0 && i > i0 + 2 && i < i0 + 27) || (scene === 'schrein' && f > 0 && Math.abs(i - i0 - 14.5) < 2)) continue;
+        if (bio === 'vorort' || (f > 0 && Math.max(A.w, B.w) > .5) || (scene === 'rast' && f < 0 && (T.bay(s) || T.bay(e - .01))) || (scene === 'hof' && f < 0 && i > i0 + 2 && i < i0 + 27) || (scene === 'schrein' && f > 0 && Math.abs(i - i0 - 14.5) < 2)) continue;
         const g = f * (W + .1), n = (a, h0, b, h1, c) => strip(solid, g - f * a, h0, g - f * b, h1, undefined, c); n(0, .42, 0, .46, ink); n(.02, .46, .1, .56, blue); n(.1, .56, .02, .64, hi); n(.02, .64, .1, .74, blue); n(.1, .74, 0, .84, hi); n(0, .84, 0, .89, ink);
         if (i % 2 === 0) { const a = pt(p, g + f * .08, -.3), c = pt(p, g + f * .08, .8), u = [Math.sin(p.a) * .16, 0, -Math.cos(p.a) * .16], add = (v) => [v[0] + u[0], v[1], v[2] + u[2]]; solid.quad(a, add(a), add(c), c, undefined, [.25, .29, .4]); }
       }
@@ -98,7 +98,7 @@ export class World {
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
     this[bio]({ T, r, i0, W, S0, gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, prof, scene, n: SEG });
     for (const c of T.corners) if (c.radius < 82 && c.end > S0 && c.s < S0 + SEG * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
-      const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
+      const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; if (scene === 'rast' && c.dir > 0) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
       board(i, c.dir > 0 ? -W - .5 : W - .12, (c.dir > 0 ? .95 : 1) + fen, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
     }
     const G = new THREE.Group();
@@ -108,7 +108,7 @@ export class World {
     this.gate(G, i0, pt); return G;
   }
   berg(o) {
-    const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -11 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
+    const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
     for (let j = 0; j < 40; j++) { const i = any(), z = 8 + r() * 6; let d = W + 3.5 + r() * 20; if (near > 0 && in_(i)) d = Math.max(d, W + near + r() * 6); if (scene === 'galerie') d = Math.max(d, W + 1.8 + z * .55); if (scene === 'schrein' && Math.abs(i - i0 - 15) < 5) { if (d < W + 17) continue; } board(i, d, gy(i, d) - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint()); } // Bergwald
     for (let j = 0; j < 26; j++) { const i = any(), z = 3 + r() * 2, d = W + 1.6 + r() * 2; if ((near > 0 && in_(i)) || (scene === 'galerie' && in_(i)) || (scene === 'schrein' && Math.abs(i - i0 - 15) < 4)) continue; board(i, d, Math.min(gy(i, d), prof[i - i0].w) - .3, z, z * .9, cell(2), -.3, tint()); }
     for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse

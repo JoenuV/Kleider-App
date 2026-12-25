@@ -1,5 +1,5 @@
 import { rng } from './rng.js';
-import { ZONE, SCENE, zones, profile, hill } from './biome.js';
+import { ZONE, SCENE, zones, profile, hill, bay } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
@@ -22,15 +22,29 @@ export class Track {
   // Landschaft und Geländequerschnitt bei Meter s
   biome(s) { const z = Math.floor(s / ZONE); return s >= this.city ? 'stadt' : this.zone(z > 0 && this.city - z * ZONE < 120 ? z - 1 : z); } // kein Wechsel mehr kurz vor der Stadt
   // Szene am Berg im Abschnitt k (60 m), nur mitten im Berg
-  scene(k) { const s = k * SCENE, b = (m) => this.biome(m) === 'berg'; return k > 1 && b(s) && b(s - 1) && b(s + SCENE) ? hill(this.seed, k) : null; }
+  scene(k) {
+    const s = k * SCENE; if (this.biome(s) === 'vorort') return this.station(Math.floor(s / ZONE)) === k ? 'tank' : null;
+    const b = (m) => this.biome(m) === 'berg'; if (!(k > 1 && b(s) && b(s - 1) && b(s + SCENE))) return null; const e = hill(this.seed, k); if (e !== 'rast') return e;
+    return this.bend(k) < 0.009 ? e : null; // Rastplatz nur, wo die Strasse fast gerade ist
+  }
+  bend(k) { this.ensure((k + 1) * SCENE); if (this.length < (k + 1) * SCENE) return 9; let m = 0; for (let i = 0; i <= SCENE / STEP; i++) m = Math.max(m, Math.abs(this.nodes[(k * SCENE) / STEP + i].k)); return m; }
+  // Tankstelle: höchstens eine je Vorstadt-Zone von 600 m, im geradesten Abschnitt (nicht am Rand und nicht unter der Fussgängerbrücke)
+  station(z) {
+    if (z < 0) return null; const M = this.stations ??= new Map(); if (M.has(z)) return M.get(z); if (z > 0 && this.biome(z * ZONE - 1) === 'vorort' && this.station(z - 1) !== null) { M.set(z, null); return null; } // vereinzelt: nicht in zwei Zonen hintereinander
+    let at = null, min = 0.0125; for (let j = 1; j < 9; j++) { if (j === 5) continue; const k = (z * ZONE) / SCENE + j, b = this.biome((k + 1) * SCENE) === 'vorort' && k > 1 ? this.bend(k) : 9; if (b < min) { min = b; at = k; } } M.set(z, at); return at;
+  }
+  // So viel weiter links steht die Leitplanke bei Meter s (Rastplatz), sonst 0
+  bay(s) {
+    const k = Math.floor(s / SCENE); if (k < 2) return 0; let q = this.lay; if (q?.k !== k) { const e = this.scene(k); q = { k, on: e === 'rast' || e === 'tank' }; if (this.length >= (k + 1) * SCENE) this.lay = q; } return q.on ? bay(s - k * SCENE) : 0;
+  }
   profile(s) { return profile((q) => this.biome(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
-    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120);
-    const want = (-0.055 - 0.025 * Math.sin(s / 170)) * flat * this.profile(s).g, o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
+    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120), g = profile((q) => this.biome(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
+    const want = (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g, o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
     const grade = Math.min(last + 0.003, Math.max(last - 0.003, want)); // das Gefälle ändert sich immer weich
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
   }
@@ -70,7 +84,7 @@ export class Track {
   }
   // Zeit abgelaufen: ab Meter `from` (noch nicht gebaut) neu weiterbauen, hinunter in die Stadt bis zum Laden bei `home`
   goHome(from) {
-    this.nodes.length = from / STEP + 1; this.corners = this.corners.filter((c) => c.s < from - 4); for (const c of this.corners) c.end = Math.min(c.end, from + 18);
+    this.lay = null; for (const [z, k] of this.stations ?? []) if (k * SCENE >= from - SCENE) this.stations.set(z, null);     this.nodes.length = from / STEP + 1; this.corners = this.corners.filter((c) => c.s < from - 4); for (const c of this.corners) c.end = Math.min(c.end, from + 18);
     const k = this.nodes[this.nodes.length - 1].k; this.level = from; for (let i = 1; i <= 9; i++) this.push(k * (1 - i / 9)); this.heading = this.nodes[this.nodes.length - 1].a;
     this.city = from + 120; this.straight(this.city + 30 - this.length); this.arc(170, 0.3, this.heading > 0 ? -1 : 1);
     this.home = this.city + 240; this.straight(this.home + 480 - this.length);

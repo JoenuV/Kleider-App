@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { STEP, HALF_W } from './track.js';
 import { rng } from './rng.js';
+import { bay, BAY } from './biome.js';
 
 // Die Vorstadt: Einfamilienhäuser mit Ziegeldach, Mauern, Hecken, Strommasten, Automaten, ab und zu ein 24-h-Laden.
 // Gemalter Atlas 2048 x 2048, Zellen [x, y, Breite, Höhe]. Helle Farben leuchten (cityMat), Wände bleiben darum gedämpft
 const INK = '#06080f', LIT = ['#ffe9a8', '#ffd98a', '#fff6d8', '#ffc877'], WALL = ['#6d6a68', '#5c5148', '#4d5a68', '#74685a'];
 export const A = {
   front: (k) => [(k % 4) * 512, (k >> 2) * 320, 512, 320], side: (k) => [k * 512, 640, 512, 320], mart: [0, 960, 1024, 320], shop: (k) => [1024 + k * 512, 960, 512, 320], flats: (k) => [k * 512, 1280, 512, 512],
-  roof: [1024, 1280, 512, 256], block: [1024, 1536, 512, 128], hedge: [1024, 1664, 512, 128], vend: (k) => [1536 + k * 128, 1280, 128, 256], pole: [1920, 1280, 128, 256], shutter: [1536, 1536, 256, 256], plain: (k) => [1792 + (k % 2) * 128, 1536 + (k >> 1) * 128, 128, 128],
-  ad: (k) => [(k % 4) * 256, 1792 + (k >> 2) * 128, 256, 128], wood: (k) => [1024 + k * 512, 1792, 512, 256], // für den Berg (src/hill.js)
+  roof: [1024, 1280, 512, 256], block: [1024, 1536, 512, 128], hedge: [1024, 1664, 512, 128], vend: (k) => [1536 + k * 128, 1280, 128, 256], pole: [1920, 1280, 128, 256], way: [1536, 1536, 256, 64], brand: [1536, 1600, 256, 64], pump: [1536, 1664, 128, 128], tool: [1664, 1664, 128, 128], plain: (k) => [1792 + (k % 2) * 128, 1536 + (k >> 1) * 128, 128, 128],
+  sign: [512, 1920, 512, 128], ad: (k) => [(k % 4) * 256, 1792 + (k >> 2) * 128, 256, 128], wood: (k) => [1024 + k * 512, 1792, 512, 256], // für den Berg (src/hill.js)
 };
 export function suburbTex() {
   const C = document.createElement('canvas'); C.width = C.height = 2048; const x = C.getContext('2d'), t = new THREE.CanvasTexture(C); t.anisotropy = 8;
@@ -47,10 +48,13 @@ export function suburbTex() {
     { const [o, b, w] = A.hedge; x.save(); x.beginPath(); x.rect(o, b, w, 128); x.clip(); box('#0a1a18', o, b, w, 128); for (let i = 0; i < 620; i++) { const y = r(); x.fillStyle = ['#3c6a4c', '#2a5040', '#1c3a31', '#4f7f52'][Math.min(3, (r() * 3 + (y < .25 ? 1 : 0)) | 0)]; x.beginPath(); x.ellipse(o + r() * w, b + 6 + y * 116, 9, 5, r() * 3, 0, 7); x.fill(); } x.restore(); }
     ['#d8343c', '#f2f0ea', '#2f7fd0'].forEach((c, k) => { const [o, b] = A.vend(k); box(INK, o, b, 128, 256); box(c, o + 5, b + 5, 118, 246); box('#fffbe6', o + 13, b + 16, 102, 128); for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { box(pick(['#e0504a', '#4f8fd0', '#f2c23c', '#5fae6a', '#8a4f2c', '#d977a8']), o + 18 + i * 16, b + 26 + j * 40, 11, 24); box('#8d8878', o + 15, b + 52 + j * 40, 98, 4); } box(INK, o + 13, b + 146, 102, 4); box('#4a5164', o + 18, b + 158, 92, 26); box('#ffe08f', o + 88, b + 162, 14, 18); box(INK, o + 18, b + 204, 92, 30); box('#2a2f3d', o + 23, b + 209, 82, 20); }); // Getränkeautomaten
     { const [o, b] = A.pole; box(INK, o, b, 128, 256); box('#fff6d8', o + 7, b + 7, 114, 242); box('#1f9d6b', o + 7, b + 7, 114, 44); box('#ff7a2e', o + 7, b + 54, 114, 20); word('24', o + 64, b + 122, 78, '#c01f2c'); word('OPEN', o + 64, b + 186, 44, '#0c5a3e'); box('#e0303a', o + 7, b + 224, 114, 25); }
-    { const [o, b] = A.shutter; box('#4f5768', o, b, 256, 256); for (let i = 0; i < 16; i++) { box(i % 2 ? '#5f6880' : '#535b70', o + 10, b + 30 + i * 14, 236, 13); } box(INK, o, b, 256, 26); box('#7f8798', o, b + 4, 256, 14); box(INK, o, b, 9, 256); box(INK, o + 247, b, 9, 256); }
+    for (const [c, s, arrow] of [[A.way, 'GAS + REPAIR', 1], [A.brand, 'AKAMON GAS', 0]]) { const [o, b, w, h] = c; box(arrow ? '#f4f1ea' : '#c4262e', o, b, w, h); if (arrow) box('#c4262e', o + 4, b + 4, w - 8, h - 8); else { box('#f4f1ea', o, b + 50, w, 6); box('#f4f1ea', o, b + 8, w, 4); } word(s, o + (arrow ? 154 : 128), b + (arrow ? 34 : 33), arrow ? 36 : 34, '#f4f1ea'); if (arrow) { x.fillStyle = '#f4f1ea'; x.beginPath(); for (const [p, q] of [[14, 32], [34, 14], [34, 25], [54, 25], [54, 39], [34, 39], [34, 50]]) x.lineTo(o + p, b + q); x.fill(); } } // Tankstelle: Wegweiser, Dachkante, Zapfsäule, Werkzeug
+    { const [o, b] = A.pump; box(INK, o, b, 128, 128); box('#c4262e', o + 6, b + 5, 116, 118); box('#f4f1ea', o + 6, b + 60, 116, 8); box(INK, o + 18, b + 14, 92, 38); box('#bff0ff', o + 22, b + 18, 84, 30); word('24.80', o + 64, b + 34, 26, INK); for (const e of [26, 58, 90]) { box(INK, o + e - 4, b + 76, 20, 34); box(['#f2c23c', '#1f9d6b', '#f4f1ea'][(e - 26) / 32], o + e, b + 80, 12, 24); } }
+    { const [o, b] = A.tool; box('#f4f1ea', o, b, 128, 128); box('#1a56a8', o + 6, b + 6, 116, 116); x.save(); x.translate(o + 64, b + 54); x.rotate(.78); box('#f4f1ea', -7, -30, 14, 62); x.fillStyle = '#f4f1ea'; x.beginPath(); x.arc(0, -32, 18, 0, 7); x.fill(); box('#1a56a8', -7, -54, 14, 22); x.restore(); word('REPAIR', o + 64, b + 106, 26, '#f4f1ea'); }
     for (let k = 0; k < 4; k++) { const [o, b] = A.plain(k); wall(k, o, b, 128, 128); }
-    [['TOUGE', 'TYRES', '#e8e4da', '#c01f2c'], ['REDLINE', 'OIL', '#c4262e', '#f4f1ea'], ['KAZE', 'TUNE', '#f2c23c', INK], ['NIGHT', 'PASS', '#141a30', '#f4f1ea'], ['HAIRPIN', 'BRAKES', '#1f6fb0', '#f4f1ea'], ['SIDEWAYS', 'CLUB', '#e8e4da', INK], ['MIDNIGHT', 'NOODLES', '#d8562a', '#fff0c8'], ['APEX', 'GARAGE', '#1c7a55', '#f4f1ea']].forEach(([s, u, bg, c], k) => { // Werbetafeln, alles erfundene Marken
+    [['TOUGE', 'TYRES', '#e8e4da', '#c01f2c'], ['AKAMON', 'OIL', '#c4262e', '#f4f1ea'], ['KAZE', 'TUNE', '#f2c23c', INK], ['NIGHT', 'PASS', '#141a30', '#f4f1ea'], ['MIDNIGHT', 'NOODLES', '#d8562a', '#fff0c8'], ['APEX', 'GARAGE', '#1c7a55', '#f4f1ea']].forEach(([s, u, bg, c], k) => { // Werbetafeln, alles erfundene Marken
       const [o, b, w, h] = A.ad(k); box(INK, o, b, w, h); box(bg, o + 7, b + 7, w - 14, h - 14); x.globalAlpha = .85; x.fillStyle = c; x.beginPath(); x.moveTo(o + 7, b + 96); x.lineTo(o + 249, b + 78); x.lineTo(o + 249, b + 84); x.lineTo(o + 7, b + 102); x.fill(); x.globalAlpha = 1; word(s, o + 128, b + 46, s.length > 6 ? 52 : 62, c); word(u, o + 172, b + 104, 26, c); });
+    { const [o, b, w, h] = A.sign; box('#f4f1ea', o, b, w, h); box('#1a56a8', o + 7, b + 7, w - 14, h - 14); box('#f4f1ea', o + 112, b + 20, 88, 88); word('P', o + 156, b + 68, 82, '#1a56a8'); word('REST AREA', o + 350, b + 68, 62, '#f4f1ea'); x.fillStyle = '#f4f1ea'; x.beginPath(); for (const [p, q] of [[22, 64], [58, 28], [58, 50], [98, 50], [98, 78], [58, 78], [58, 100]]) x.lineTo(o + p, b + q); x.fill(); } // Wegweiser zum Rastplatz
     for (let k = 0; k < 2; k++) { const [o, b, w, h] = A.wood(k), c = ['#4a3426', '#3b3430'][k]; box(c, o, b, w, h); for (let i = 0; i < 44; i++) { x.globalAlpha = .2 + r() * .3; box(INK, o + i * 12, b, 2 + r() * 2, h); } x.globalAlpha = 1; // altes Holzhaus: Papierfenster, Stoffvorhang, Laterne
       box('#7b7264', o, b + 8, w, 42); box(INK, o, b + 48, w, 8); for (const [a, q] of [[24, 130], [170, 130], [402, 90]]) { box(INK, o + a - 6, b + 72, q + 12, 146); box('#ffe3a0', o + a, b + 78, q, 134); for (let i = 1; i < 6; i++) box('#4a3424', o + a + q * i / 6 - 2, b + 78, 4, 134); for (let i = 1; i < 4; i++) box('#4a3424', o + a, b + 78 + i * 33, q, 4); }
       box(INK, o + 314, b + 66, 74, 178); box('#ffd98a', o + 320, b + 72, 62, 172); for (let i = 0; i < 3; i++) { box(['#26436e', '#8f2f2a'][k], o + 320 + i * 21, b + 72, 19, 62); } x.fillStyle = '#ff9a4a'; x.beginPath(); x.ellipse(o + 306, b + 110, 13, 20, 0, 0, 7); x.fill(); box(INK, o + 298, b + 86, 16, 5); box(INK, o + 298, b + 129, 16, 5);
@@ -62,6 +66,16 @@ export function suburbTex() {
 
 export const uv = ([a, b, w, h], v0 = 0, v1 = 1, u0 = 0, u1 = 1) => { const e = 3, X = (u) => (a + e + (w - 2 * e) * u) / 2048, Y = (v) => 1 - (b + h - e - (h - 2 * e) * v) / 2048; return [X(u0), Y(v0), X(u1), Y(v0), X(u1), Y(v1), X(u0), Y(v1)]; };
 export const PATH = HALF_W + 2.1; // hier beginnen die Grundstücke
+// Vorplatz zum Hineinfahren (Rastplatz, Tankstelle): Belag mit Lampenlicht, Stützmauer, Leitplanke; open: von Knoten bis Knoten nur eine niedrige Mauer
+export function apron({ T, i0, n, W, pt, solid, tube }, lights, open) {
+  const E = (k) => bay(k * 2), glow = (k, d) => lights.reduce((s, [a, b]) => s + Math.exp(-(((k - a) * 2) ** 2 + (d - b) ** 2) / 14), 0);
+    for (let k = 0; k < n; k++) { const D = E(k), F = E(k + 1); if (!D && !F) continue; const a = T.node(i0 + k), b = T.node(i0 + k + 1), q = (d0, h0, d1, h1, e0, e1, c) => solid.quad(pt(a, d0, h0), pt(a, d1, h1), pt(b, e1, h1), pt(b, e0, h0), undefined, c);
+      for (let m = 0; m < 5; m++) { const u = m / 5, v = (m + 1) / 5, x = (D + .3) * (u + v) / 2, g = Math.min(1, glow(k + .5, -W - x)); q(-W - (D + .3) * u, .02, -W - (D + .3) * v, .02, -W - (F + .3) * u, -W - (F + .3) * v, [.17 + g * .42, .18 + g * .36, .21 + g * .2].map((c) => c * (k % 2 ? 1 : 1.06))); }
+      q(-W - D - .3, .02, -W - D - .3, -3.5, -W - F - .3, -W - F - .3, [.24, .25, .29]); // Stützmauer darunter
+      if (k >= open[0] && k < open[1]) { q(-W - D - .1, 0, -W - D - .1, .42, -W - F - .1, -W - F - .1, [.5, .51, .54]); q(-W - D - .1, .42, -W - D - .35, .42, -W - F - .1, -W - F - .35, [.6, .61, .64]); } // niedrige Mauer vor dem Haus, sonst Leitplanke
+      else { const o = (z) => [-W - .1 - D - z, -W - .1 - F - z]; for (const [z, h0, y, h1, c] of [[0, .42, 0, .46, [.02, .025, .05]], [.02, .46, .1, .56, [.36, .42, .56]], [.1, .56, .02, .64, [.55, .62, .76]], [.02, .64, .1, .74, [.36, .42, .56]], [.1, .74, 0, .84, [.55, .62, .76]], [0, .84, 0, .89, [.02, .025, .05]]]) q(o(z)[0], h0, o(y)[0], h1, o(z)[1], o(y)[1], c); if (k % 2 === 0) tube(i0 + k, -W - .22 - D, -.3, .8, .06, [.25, .29, .4], .06, 4); }
+    }
+}
 // Bausatz für Häuser am Strassenrand, auch für den Berg (src/hill.js)
 export function kit({ T, r, pt, solid, town }) {
   const lerp = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), g3 = (v) => [v, v, v * 1.05];
@@ -86,13 +100,15 @@ export function kit({ T, r, pt, solid, town }) {
   return { g3, lot, level, face, house, wall, crate };
 }
 // Ein Abschnitt Vorstadt; town: Puffer für den Atlas
-export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid }) {
-  const end = i0 + n, { g3, lot, face, house, wall, crate } = kit({ T, r, pt, solid, town });
+export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, scene }) {
+  const tank = scene === 'tank', E = (i) => (tank ? bay((i - i0) * 2) : 0), end = i0 + n, { g3, lot, face, house, wall, crate } = kit({ T, r, pt, solid, town });
   for (let i = i0; i < end; i++) { const p = T.node(i), q = T.node(i + 1), strip = (d0, h0, d1, h1, col) => solid.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), undefined, col);
-    for (const g of [-1, 1]) { const a = g * W, o = g * (W + .12); strip(a, 0, a + g * .02, .14, [.5, .52, .56]); strip(a + g * .02, .14, g * PATH, .16, i % 2 ? [.2, .21, .245] : [.225, .235, .27]); strip(g * PATH, .1, g * (PATH + 8), .08, [.1, .12, .12]);
+    for (const g of [-1, 1]) { if (g < 0 && (E(i) || E(i + 1))) { strip(-PATH, .0, -PATH - 13, -.02, [.1, .12, .12]); continue; } const a = g * W, o = g * (W + .12); strip(a, 0, a + g * .02, .14, [.5, .52, .56]); strip(a + g * .02, .14, g * PATH, .16, i % 2 ? [.2, .21, .245] : [.225, .235, .27]); strip(g * PATH, .1, g * (PATH + 8), .08, [.1, .12, .12]);
       for (const h of [.42, .74]) strip(o, h, o, h + .1, h > .6 ? [.86, .88, .9] : [.7, .73, .78]); if (i % 2 === 0) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .78, c[2] + f[1]], [c[0], c[1] + .78, c[2]], undefined, [.66, .68, .73]); } } }
+  if (tank) buildTank({ T, r, i0, n, W, pt, solid, town, tube, beam, board, cell, tint, lot, face, crate });
+  if (T.scene?.(i0 / 30 + 1) === 'tank') { const i = i0 + 13, d = -W - 2.4; board(i, d, 2.7, 4.4, 1.1, uv(A.way), .12, [1, 1, 1], town); beam(i, d - 2.2, d + 2.2, 2.66, 2.66, 1.18, .03, [.3, .32, .36], .12); for (const e of [-1.2, 1.2]) tube(i, d + e, 0, 2.8, .07, [.5, .52, .58], .07, 5, .14); } // Wegweiser davor
   for (const g of [-1, 1]) {
-    for (let i = i0; i < end;) { // vordere Reihe
+    for (let i = tank && g < 0 ? end : i0; i < end;) { // vordere Reihe
       let w = 5 + ((r() * 3) | 0); const kind = r(), mart = kind < .07 && end - i >= 9; if (mart) w = 9; if (end - i - w < 5) w = end - i; const j = i + w, P = lot(i, j), v = .8 + r() * .4, col = [v, v * (.94 + r() * .1), v * (.92 + r() * .16)];
       if (mart) { const D = g * (PATH + 5), B = D + g * 9, t1 = Math.min(1, 9 / w) - .06, H = 4.6; for (let q = 0; q < w; q++) solid.quad(P(q / w, g * PATH, .15), P((q + 1) / w, g * PATH, .15), P((q + 1) / w, D, .15), P(q / w, D, .15), undefined, [.34, .34, .33]); for (let q = 0; q < 6; q++) { const t = .08 + q * .15; solid.quad(P(t, g * (PATH + .6), .17), P(t + .008, g * (PATH + .6), .17), P(t + .008, D - g * .8, .17), P(t, D - g * .8, .17), undefined, [.8, .82, .84]); }
         face(P, g, .06, t1, D, .1, H, uv(A.mart), g3(1)); for (const t of [.06, t1]) town.quad(P(t, D, .1), P(t, B, .1), P(t, B, H), P(t, D, H), uv(A.plain(2)), g3(1)); solid.quad(P(.06, D, H), P(t1, D, H), P(t1, B, H), P(.06, B, H), undefined, [.25, .27, .32]);
@@ -113,18 +129,33 @@ export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube,
   }
   for (let j = 0; j < 34; j++) { const g = j % 2 ? -1 : 1, z = 7 + r() * 6; board(any(), g * (W + 27 + r() * 7), -1.2, z * 1.2, z, cell(r() < .3 ? 2 : r() < .5 ? 0 : 1), 0, tint(.55, .35)); }
   // Strommasten mit Trafo, Lampe und vielen Kabeln; rechts kleine Laternen. Der Lichtfleck auf der Strasse steht im Shader bei jedem zehnten Knoten
-  const X = -W - 1.55, wire = (A0, B0, sag, m = 7) => { const at = (t) => A0.map((v, k) => v + (B0[k] - v) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0)); for (let k = 0; k < m; k++) { const a = at(k / m), b = at((k + 1) / m); solid.quad(a, b, [b[0], b[1] + .035, b[2]], [a[0], a[1] + .035, a[2]], undefined, [.015, .017, .03]); } };
+  const px = (i) => -W - 1.55 - (E(i) ? E(i) + .5 : 0), wire = (A0, B0, sag, m = 7) => { const at = (t) => A0.map((v, k) => v + (B0[k] - v) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0)); for (let k = 0; k < m; k++) { const a = at(k / m), b = at((k + 1) / m); solid.quad(a, b, [b[0], b[1] + .035, b[2]], [a[0], a[1] + .035, a[2]], undefined, [.015, .017, .03]); } };
   const LINES = [[-.95, 8.35, .35], [0, 8.4, .35], [.95, 8.35, .35], [-.7, 7.35, .4], [.7, 7.35, .45], [.12, 6.4, .5], [.16, 6.05, .62], [.1, 5.75, .55]];
-  for (let i = i0 + 5; i < end; i += 10) { const p = T.node(i), q = T.node(i + 10), pole = [.34, .34, .37];
+  for (let i = i0 + 5; i < end; i += 10) { const p = T.node(i), q = T.node(i + 10), pole = [.34, .34, .37], X = px(i), Y = i + 10 < end ? px(i + 10) : -W - 1.55, off = X + W + 1.55;
     tube(i, X, 0, 9, .17, pole, .11, 7); beam(i, X - 1.1, X + 1.1, 8.15, 8.15, .12, .06, [.26, .27, .32]); beam(i, X - .85, X + .85, 7.15, 7.15, .1, .06, [.26, .27, .32]); if ((i / 10 | 0) % 2 === 0) { tube(i, X - .5, 6.5, 7.5, .27, [.5, .53, .58], .27, 8); tube(i, X + .5, 6.5, 7.5, .27, [.5, .53, .58], .27, 8); } tube(i, X, .9, 2, .18, [.75, .6, .12], .175, 7);
-    for (const [d, h, s] of LINES) wire(pt(p, X + d, h), pt(q, X + d, h), s); beam(i, X, -W + .6, 5.6, 5.95, .08, .05, [.3, .32, .38]); beam(i, -W + .15, -W + .95, 5.82, 5.82, .16, .16, [.4, .42, .48]); beam(i, -W + .2, -W + .9, 5.72, 5.72, .1, .13, [6, 5.6, 4]);
+    for (const [d, h, s] of LINES) wire(pt(p, X + d, h), pt(q, Y + d, h), s); beam(i, X, off - W + .6, 5.6, 5.95, .08, .05, [.3, .32, .38]); beam(i, off - W + .15, off - W + .95, 5.82, 5.82, .16, .16, [.4, .42, .48]); beam(i, off - W + .2, off - W + .9, 5.72, 5.72, .1, .13, [6, 5.6, 4]);
     const c = W + 1.5; tube(i, c, 0, 5.4, .07, [.3, .33, .4], .055, 6); beam(i, W - .4, c, 5.55, 5.35, .08, .05, [.3, .33, .4]); beam(i, W - .75, W + .1, 5.52, 5.52, .14, .15, [.4, .42, .48]); beam(i, W - .7, W + .05, 5.42, 5.42, .1, .12, [6, 5.6, 4]);
-    if (r() < .55) wire(pt(p, X + .1, 6.7), pt(T.node(i + 1 + ((r() * 3) | 0)), PATH + 3.2, 5.2), .5, 10); if (r() < .7) wire(pt(p, X - .1, 6.6), pt(T.node(i + 2), -PATH - 3.2, 5), .25, 4); }
+    if (r() < .55) wire(pt(p, X + .1, 6.7), pt(T.node(i + 1 + ((r() * 3) | 0)), PATH + 3.2, 5.2), .5, 10); if (r() < .7 && !tank) wire(pt(p, X - .1, 6.6), pt(T.node(i + 2), -PATH - 3.2, 5), .25, 4); }
   // Verkehrsspiegel an Kurven
-  for (const c of T.corners) { const i = Math.round(c.s / STEP) + 4; if (i < i0 || i >= end) continue; const g = -c.dir, d = g * (W + .75), n0 = T.node(i), o = pt(n0, d, 2.75), rx = Math.cos(n0.a), rz = Math.sin(n0.a), or = [.95, .42, .08]; tube(i, d, 0, 2.6, .05, or, .05, 6);
+  for (const c of T.corners) { const i = Math.round(c.s / STEP) + 4; if (i < i0 || i >= end) continue; const g = -c.dir; if (g < 0 && E(i)) continue; const d = g * (W + .75), n0 = T.node(i), o = pt(n0, d, 2.75), rx = Math.cos(n0.a), rz = Math.sin(n0.a), or = [.95, .42, .08]; tube(i, d, 0, 2.6, .05, or, .05, 6);
     const disc = (R, z, col) => { for (let k = 0; k < 14; k++) { const a = k / 14 * 6.2832, b = (k + 1) / 14 * 6.2832, V = (t, q) => [o[0] + rx * Math.cos(t) * q - Math.sin(n0.a) * z, o[1] + Math.sin(t) * q, o[2] + rz * Math.cos(t) * q + Math.cos(n0.a) * z]; solid.quad(V(a, 0), V(a, R), V(b, R), V(b, 0), undefined, col); } }; disc(.52, .06, or); disc(.43, .1, [.36, .46, .68]); disc(.2, .13, [.75, .85, 1]); }
   if (first || mid) { const i = i0 + (first ? 10 : 12), gr = [.36, .6, .55], dk = [.2, .34, .33], Y = 5.7, E = W + 1.75; // Fussgängerbrücke
     for (const z of [-1, 1]) { beam(i, -E - .6, E + .6, Y + .5, Y + .5, .1, .07, gr, z * 1.1); beam(i, -E - .6, E + .6, Y + 1.1, Y + 1.1, .1, .07, gr, z * 1.1); for (let d = -E - .5; d <= E + .55; d += .62) beam(i, d - .03, d + .03, Y, Y, 1.1, .03, gr, z * 1.1); } beam(i, -E - .7, E + .7, Y - .55, Y - .55, .6, 1.2, gr); beam(i, -E - .7, E + .7, Y - .72, Y - .72, .17, .9, dk);
     for (const g of [-1, 1]) { tube(i, g * E, 0, Y - .5, .26, gr, .26, 8); const n0 = T.node(i), Q = (d, h, z) => { const o = pt(n0, d, h); return [o[0] + Math.sin(n0.a) * z, o[1], o[2] - Math.cos(n0.a) * z]; }, a = g * (E - .75), b = g * (E + .55); for (const d of [a, b]) { solid.quad(Q(d, Y - .5, 1.2), Q(d, .1, 9.4), Q(d, .5, 9.4), Q(d, Y + .1, 1.2), undefined, gr); solid.quad(Q(d, Y + .95, 1.2), Q(d, 1.35, 9.4), Q(d, 1.47, 9.4), Q(d, Y + 1.07, 1.2), undefined, gr); } for (let k = 0; k < 14; k++) { const z = 1.2 + k * .586, y = Y - k * .4; solid.quad(Q(a, y, z), Q(b, y, z), Q(b, y, z + .586), Q(a, y, z + .586), undefined, [.42, .44, .46]); solid.quad(Q(a, y, z + .586), Q(b, y, z + .586), Q(b, y - .4, z + .586), Q(a, y - .4, z + .586), undefined, [.25, .27, .3]); } }
   }
+}
+
+// Tankstelle mit Werkstatt links der Strasse: Vorplatz, Dach mit Licht, Zapfsäulen, Laden. Parken repariert das Auto (rest in src/physics.js)
+function buildTank({ T, r, i0, n, W, pt, solid, town, tube, beam, board, cell, tint, lot, face, crate }) {
+  const lights = [[11, -W - 5], [15, -W - 5], [19, -W - 5]], B = -W - BAY, H = 6.3, g3 = (v) => [v, v, v * 1.05]; apron({ T, i0, n, W, pt, solid, tube }, lights, [9, 19]);
+  for (let k = 5; k < 27; k++) { const a = T.node(i0 + k), b = T.node(i0 + k + 1), d = (q) => -W - bay(q * 2) - .3; solid.quad(pt(a, d(k), .02), pt(a, -W - 15.4, .02), pt(b, -W - 15.4, .02), pt(b, d(k + 1), .02), undefined, [.2, .2, .22]); }
+  const P = lot(i0 + 10, i0 + 20), D = B - 1.5; // Dach über dem Platz
+  solid.quad(P(0, -W - 1.6, H), P(1, -W - 1.6, H), P(1, D, H), P(0, D, H), undefined, [.62, .6, .56]); solid.quad(P(0, -W - 1.6, H + .9), P(1, -W - 1.6, H + .9), P(1, D, H + .9), P(0, D, H + .9), undefined, [.3, .1, .1]);
+  for (const [a, b] of [[0, .5], [.5, 1]]) { face(P, -1, a, b, -W - 1.6, H - .05, H + .95, uv(A.brand), g3(1)); } for (const t of [0, 1]) { const l = t ? [-W - 1.6, D] : [D, -W - 1.6]; for (const h of [0]) town.quad(P(t, l[0], H - .05 + h), P(t, l[1], H - .05 + h), P(t, l[1], H + .95), P(t, l[0], H + .95), uv(A.brand), g3(1)); }
+  for (const t of [.12, .37, .63, .88]) for (const d of [-W - 3.2, -W - 5.6, -W - 8]) solid.quad(P(t - .05, d, H - .04), P(t + .05, d, H - .04), P(t + .05, d - .5, H - .04), P(t - .05, d - .5, H - .04), undefined, [6, 5.8, 5]);
+  for (const k of [10, 15, 20]) tube(i0 + k, B - .8, 0, H, .2, [.72, .72, .74], .2, 8);
+  for (const k of [12, 13, 17, 18]) crate(i0 + k, B - .45, 1, .6, 1.75, uv(A.pump), [.62, .14, .15]);
+  const Q = lot(i0 + 11, i0 + 19), F = B - 2.4, K = F - 4; face(Q, -1, 0, 1, F, 0, 4, uv(A.mart), g3(.95)); for (const t of [0, 1]) town.quad(Q(t, F, 0), Q(t, K, 0), Q(t, K, 4), Q(t, F, 4), uv(A.plain(2)), g3(1)); solid.quad(Q(0, F, 4), Q(1, F, 4), Q(1, K, 4), Q(0, K, 4), undefined, [.25, .27, .32]);
+  for (const [k, u, w, h] of [[8, A.tool, 1.9, 4.2], [8, A.brand, 1.9, 3.3]]) board(i0 + k, B - 1.2, h, w, u === A.tool ? 1.9 : .8, uv(u), .1, [1, 1, 1], town); tube(i0 + 8, B - 1.2, 0, 6.2, .09, [.5, .53, .6], .09, 6, .15); // Mast mit Schildern
+  for (const [k, d] of [[2, -W - 4], [28, -W - 4.5], [1, -W - 8], [27, -W - 9], [3, -W - 11], [22, -W - 12]]) { const z = 3.4 + r() * 1.8; board(i0 + k, d, -.1, z, z, cell(r() < .5 ? 0 : 1), .25, tint(.8, .3)); }
 }

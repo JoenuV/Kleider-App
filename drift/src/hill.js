@@ -1,6 +1,7 @@
 import { STEP } from './track.js';
 import { rng } from './rng.js';
-import { A, uv, kit, PATH } from './suburb.js';
+import { bay, BAY } from './biome.js';
+import { A, uv, kit, apron, PATH } from './suburb.js';
 
 // Abwechslung am Berg: Weiler, Hof mit Absperrtonnen, Rastplatz, Steinschlag-Galerie und Schrein, dazu Strommasten und Werbetafeln.
 // Welcher Abschnitt was bekommt, sagt Track.scene(k); das passende Gelände steht in HILL (src/biome.js)
@@ -15,12 +16,14 @@ export function buildHill(o, S) {
   const home = (i, j, g, D, dep, k, front) => { const P = level(i, j, .2), v = .82 + r() * .3, d = g * (W + D), b = d + g * dep; house(P, g, d, dep, .06, .94, k, !!front || r() < .25, [v, v * .97, v * .95], front); // Haus steht waagrecht auf einem Sockel
     for (const [q, w] of [[d - g * .12, false], [b + g * .12, true]]) face(P, g, .04, .96, q, w && g < 0 ? -7 : -1.6, .02, uv(A.block), g3(.8), w); for (const t of [.04, .96]) town.quad(P(t, d, -1.6), P(t, b, g < 0 ? -7 : -1.6), P(t, b, .02), P(t, d, .02), uv(A.block), g3(.65)); };
   // Strommasten auf der Talseite, die Leitung läuft über den ganzen Berg
-  const X = -W - 1.8, next = T.biome(S0 + n * STEP) === 'berg'; for (const i of [i0, i0 + 15]) { tube(i, X, -2.2, 8.6, .15, [.34, .34, .37], .1, 7); beam(i, X - 1, X + 1, 7.9, 7.9, .11, .06, [.26, .27, .32]); beam(i, X - .7, X + .7, 7.1, 7.1, .1, .06, [.26, .27, .32]); if (i === i0) tube(i, X + .45, 6.3, 7.2, .25, [.5, .53, .58], .25, 8);
-    if (i === i0 || next) for (const [d, h, s] of [[-.9, 8.05, .6], [0, 8.1, .6], [.9, 8.05, .6], [.6, 7.25, .7], [.1, 6.3, .8]]) wire(pt(T.node(i), X + d, h), pt(T.node(i + 15), X + d, h), s); }
+  const next = T.biome(S0 + n * STEP) === 'berg'; const px = (i) => -W - 1.8 - (S === 'rast' && i === i0 + 15 ? BAY + .2 : 0); for (const i of [i0, i0 + 15]) { const X = px(i), Y = px(i + 15); tube(i, X, -2.2, 8.6, .15, [.34, .34, .37], .1, 7); beam(i, X - 1, X + 1, 7.9, 7.9, .11, .06, [.26, .27, .32]); beam(i, X - .7, X + .7, 7.1, 7.1, .1, .06, [.26, .27, .32]); if (i === i0) tube(i, X + .45, 6.3, 7.2, .25, [.5, .53, .58], .25, 8);
+    if (i === i0 || next) for (const [d, h, s] of [[-.9, 8.05, .6], [0, 8.1, .6], [.9, 8.05, .6], [.6, 7.25, .7], [.1, 6.3, .8]]) wire(pt(T.node(i), X + d, h), pt(T.node(i + 15), Y + d, h), s); }
+  // Blauer Wegweiser zum Rastplatz, zweimal davor
+  const K = S0 / 60; T.ensure(S0 + 240); const sign = T.scene(K + 1) === 'rast' ? [20] : T.scene(K + 2) === 'rast' ? [14] : []; for (const k of S === 'galerie' || S === 'rast' ? [] : S === 'hof' ? sign.map(() => 14) : sign) { const i = i0 + k, d = -W - 3.2; board(i, d, 2.3, 4.6, 1.15, uv(A.sign), .12, [1, 1, 1], town); beam(i, d - 2.3, d + 2.3, 2.26, 2.26, 1.23, .03, [.3, .32, .36], .12); for (const e of [-1.7, 1.7]) tube(i, d + e, -2.5, 2.4, .07, [.5, .52, .58], .07, 5, .14); }
   // Werbetafeln aussen in manchen Kurven: hinter der Leitplanke oder als Plakat an der Bergmauer
-  for (const c of T.corners) { if (c.end < S0 || c.s > S0 + n * STEP) continue; const q = rng((c.s | 0) * 131 + 5), on = q() < .5, k = (q() * 8) | 0; if (!on) continue;
-    for (let s = c.s + 6.5, m = 0; s < c.end; s += 11, m++) { const i = Math.round(s / STEP); if (i < i0 || i >= end - 1) continue; const u = uv(A.ad((k + (m % 3 === 2 ? 1 : 0)) % 8));
-      if (c.dir > 0) { board(i, -W - 1.05, 1, 2.2, 1.1, u, .45, [.85, .85, .87], town); { const p = T.node(i), a = p.a + .45, m = pt(p, -W - 1.05, 1), V = (x, h) => [m[0] + Math.cos(a) * x + Math.sin(a) * .06, m[1] + h, m[2] + Math.sin(a) * x - Math.cos(a) * .06]; solid.quad(V(-1.1, 0), V(1.1, 0), V(1.1, 1.1), V(-1.1, 1.1), undefined, [.2, .21, .25]); } // Rückseite
+  for (const c of T.corners) { if (c.end < S0 || c.s > S0 + n * STEP) continue; const q = rng((c.s | 0) * 131 + 5), on = q() < .5, k = (q() * 6) | 0; if (!on) continue;
+    for (let s = c.s + 6.5, m = 0; s < c.end; s += 11, m++) { const i = Math.round(s / STEP); if (i < i0 || i >= end - 1) continue; const u = uv(A.ad((k + (m % 3 === 2 ? 1 : 0)) % 6));
+      if (c.dir > 0) { if (S === 'rast' || (S === null && sign.includes(i - i0))) continue; board(i, -W - 1.05, 1, 2.2, 1.1, u, .45, [.85, .85, .87], town); { const p = T.node(i), a = p.a + .45, m = pt(p, -W - 1.05, 1), V = (x, h) => [m[0] + Math.cos(a) * x + Math.sin(a) * .06, m[1] + h, m[2] + Math.sin(a) * x - Math.cos(a) * .06]; solid.quad(V(-1.1, 0), V(1.1, 0), V(1.1, 1.1), V(-1.1, 1.1), undefined, [.2, .21, .25]); } // Rückseite
         for (const d of [-1.8, -.3]) tube(i, -W - d - 2.1, -.5, 1.05, .04, [.4, .42, .48], .04, 4); }
       else if (gy(i, W) > 2.5 && gy(i + 1, W) > 2.5 && S !== 'galerie') { const a = T.node(i), b = T.node(i + 1), d = (h) => W + .25 * h / 2.6 - .03; town.quad(pt(a, d(1.05), 1.05), pt(b, d(1.05), 1.05), pt(b, d(2.05), 2.05), pt(a, d(2.05), 2.05), u, [.85, .85, .87]); } } }
   if (S === 'dorf') { // Weiler am Hang: Häuser mit Mauer und Automat
@@ -32,11 +35,12 @@ export function buildHill(o, S) {
     for (let q = 0; q < 48; q++) { const i = i0 + 3 + (q >> 1), c = [[.86, .24, .09], [.8, .8, .78]]; for (let b = 0; b < 5; b++) tube(i, -W - .44, b * .2 - .02, b * .2 + .19, .43, c[b % 2], .4, 8, q % 2 ? 1 : 0); const p = T.node(i), m = q % 2 ? 1 : 0, C = pt(p, -W - .44, .97), P = (t) => [C[0] + Math.cos(t) * .4 + Math.sin(p.a) * m, C[1], C[2] + Math.sin(t) * .4 - Math.cos(p.a) * m]; for (let k = 0; k < 4; k++) solid.quad(C, P(k * 1.571), P(k * 1.571 + .785), P(k * 1.571 + 1.571), undefined, [.55, .16, .07]); }
     for (const k of [5, 15, 25]) lamp(i0 + k, -1);
   }
-  if (S === 'rast') { // Rastplatz mit Teehaus, Automaten und Fahnen
-    yard(i0 + 4, i0 + 27, -1, W + .3, W + 8.8); for (let k = 5; k < 14; k += 2) box(i0 + k, -.06, .06, -W - 8.2, -W - 3.6, .02, .05, [.75, .77, .8]); home(i0 + 16, i0 + 23, -1, 3.6, 5, 1, A.wood(0));
-    for (let k = 0; k < 3; k++) crate(i0 + 24 + k, -(W + 3.4), 1, .7, 1.95, uv(A.vend(k)), [.4, .42, .48]);
-    for (let k = 0; k < 6; k++) { const i = i0 + 14 + k * 2, c = [[.85, .16, .12], [.92, .9, .84], [.95, .72, .12]][k % 3]; tube(i, -W - 1.3, 0, 3.1, .03, [.6, .62, .66], .03, 4); beam(i, -W - 1.3, -W - .78, .9, .9, 2.1, .01, c); }
-    for (const k of [5, 15, 25]) lamp(i0 + k, -1);
+  if (S === 'rast') { // Rastplatz zum Hineinfahren: Platz neben der Strasse, hinten Teehaus, Automaten und Fahnen
+    const E = (k) => bay(k * 2), lights = [[8, -W - 6], [14, -W - 7], [20, -W - 6]]; apron(o, lights, [9, 19]);
+    for (let k = 9; k < 19; k++) { if (k % 2) box(i0 + k, -.07, .07, -W - BAY + .3, -W - 4.6, .03, .05, [.8, .82, .85]); } home(i0 + 11, i0 + 17, -1, BAY + 1.3, 5, 1, A.wood(0));
+    for (const [k, m] of [[9, 0], [10, 1], [18, 2]]) crate(i0 + k, -(W + BAY + .5), 1, .7, 1.95, uv(A.vend(m)), [.4, .42, .48]);
+    for (let k = 0; k < 6; k++) { const i = i0 + 9 + k * 2, d = -W - BAY - .55, c = [[.85, .16, .12], [.92, .9, .84], [.95, .72, .12]][k % 3]; tube(i, d, 0, 3.3, .03, [.6, .62, .66], .03, 4, 1); beam(i, d, d + .5, 1.1, 1.1, 2.1, .01, c, 1); }
+    for (const [k, d] of lights) { const i = i0 + k, a = -W - E(k) - .6; tube(i, a, -1, 5.4, .08, [.3, .33, .4], .06, 6); beam(i, a, d, 5.4, 5.55, .08, .05, [.3, .33, .4]); beam(i, d - .5, d + .4, 5.5, 5.5, .14, .15, [.4, .42, .48]); beam(i, d - .45, d + .35, 5.4, 5.4, .1, .12, [6, 5.6, 4]); }
   }
   if (S === 'galerie') { // Dach gegen Steinschlag: Talseite offen mit Pfeilern
     const a = i0 + 5, b = i0 + 26, H = 6.7, con = [.36, .38, .43]; for (let i = a; i < b; i++) { const p = T.node(i), q = T.node(i + 1), s = (d0, h0, d1, h1, c) => solid.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), undefined, c); s(W + .2, 0, W + .42, H, [.3, .32, .37]); s(-W - 1, H, W + .5, H, [.2, .21, .26]); s(-W - 1, H, -W - 1, H + .75, con); s(-W - 1, H + .75, W + 6, H + 2.4, [.24, .27, .28]);

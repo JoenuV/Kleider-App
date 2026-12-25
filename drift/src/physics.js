@@ -1,4 +1,5 @@
 import { HALF_W } from './track.js';
+import { SCENE } from './biome.js';
 
 // Werte in SI. grip/slide = Querbeschleunigung im Griff bzw. im Drift.
 // stats: 1-10 für die Anzeige in der Garage.
@@ -37,7 +38,7 @@ export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, da
 export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
   const p = track.at(s);
   return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, held: 9, manji: 0, flick: 0, glide: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
+    drift: 0, driftT: 0, flipT: 0, held: 9, manji: 0, flick: 0, glide: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0 });
 }
 // Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
 export function hitch(c) {
@@ -55,7 +56,7 @@ export function tow(c, dt, fresh = false) {
     t.whip += ((goal - t.out) * 26 - t.whip * 3.4) * dt; t.out += t.whip * dt;
   }
   let psi = h + clamp(t.kin + t.out - h, -1, 1);
-  const p = c.track.at(Math.max(0, c.s - w.hitch - w.tail)), end = (hx - Math.sin(psi) * w.tail - p.x) * Math.cos(p.a) + (hz + Math.cos(psi) * w.tail - p.z) * Math.sin(p.a), lim = WALL - w.w, over = end > lim ? end - lim : end < -lim ? end + lim : 0;
+  const p = c.track.at(Math.max(0, c.s - w.hitch - w.tail)), end = (hx - Math.sin(psi) * w.tail - p.x) * Math.cos(p.a) + (hz + Math.cos(psi) * w.tail - p.z) * Math.sin(p.a), lim = WALL - w.w, wide = lim + c.track.bay(c.s - w.hitch - w.tail), over = end > lim ? end - lim : end < -wide ? end + wide : 0;
   t.touch = Math.sign(over); if (over) { psi += Math.asin(clamp(over / w.tail, -0.9, 0.9)); t.out = psi - t.kin; if (t.whip * over < 0) t.whip *= -0.35; } // Heck prallt von der Mauer ab
   const b = t.b, m = b.spec.box[0] - 0.6; t.psi = psi; t.ax = hx - Math.sin(t.kin) * w.axle; t.az = hz + Math.cos(t.kin) * w.axle; b.phi = psi; b.v = c.v; b.x = hx - Math.sin(psi) * m; b.z = hz + Math.cos(psi) * m; b.s = Math.max(0, c.s - w.hitch - m); const q = c.track.at(b.s); b.d = (b.x - q.x) * Math.cos(q.a) + (b.z - q.z) * Math.sin(q.a);
 }
@@ -66,6 +67,11 @@ export function step(c, input, dt) {
   c.steer = ease(c.steer, clamp(input.steer, -1, 1), 11, dt);
   c.hit = 0; c.flick = 0;
   c.braking = !!input.brake;
+  // Auf dem Rastplatz bis zum Stillstand gebremst: das Auto bleibt geparkt, bis man nach dem Loslassen wieder lenkt oder Drift drückt
+  if (c.rest) {
+    const go = input.drift || Math.abs(input.steer) > 0.4; if (!input.brake && !go) c.rest = 2;
+    if (c.rest === 2 && go) c.rest = 0; else { c.v = c.drift = c.touch = c.boost = 0; c.beta = ease(c.beta, 0, 5, dt); if (c.track.scene(Math.floor(c.s / SCENE)) === 'tank') c.harm = Math.max(0, c.harm - dt / 3.5); tow(c, dt); return; } // an der Tankstelle wird repariert
+  }
 
   // Drift einleiten, Richtung wechseln, beenden
   if (!c.drift && input.drift && Math.abs(c.steer) > 0.15 && c.v > 11) {
@@ -122,22 +128,22 @@ export function step(c, input, dt) {
   // Leitplanke und Mauer: gerechnet wird mit den vier Ecken des gedrehten Autos
   const p = track.at(c.s); c.touch = 0;
   const push = () => {
-    const e = reach(c, p), over = e.right > WALL ? e.right - WALL : e.left < -WALL ? e.left + WALL : 0;
-    c.gap = over ? 0 : WALL - Math.max(e.right, -e.left);
-    if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; c.touch = Math.sign(over); c.touchAt = over > 0 ? e.rightAt : e.leftAt; }
+    const e = reach(c, p), over = beyond(e);
+    c.gap = over ? 0 : Math.min(WALL - e.right, -e.out);
+    if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; c.touch = Math.sign(over); c.touchAt = over > 0 ? e.rightAt : e.outAt; }
   };
   push();
   if (c.touch) {
-    const rel = c.phi - p.a;
+    const at = c.s + c.touchAt, along = p.a + (c.touch < 0 ? Math.atan((track.bay(at - 1) - track.bay(at + 1)) / 2) : 0), rel = c.phi - along; // Richtung der Wand, am Rastplatz steht sie schräg
     if (rel * c.touch > 0) {
-      const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel)));
-      c.phi = p.a - rel * 0.25;
+      const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel))) * (c.touch < 0 && track.bay(at) ? 0.4 : 1); // Leitplanke an Ein- und Ausfahrt ist gutmütig
+      c.phi = along - rel * 0.25;
       c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
       if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012); c.drift = 0; c.boost = 0; c.beta *= 0.3; }
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
-  c.k = p.k; c.y = p.y; tow(c, dt);
+  c.k = p.k; c.y = p.y; tow(c, dt); if (c.braking && c.v < 0.3 && c.d < -HALF_W - 1 && track.bay(c.s) > 3) c.rest = 1;
 }
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage
@@ -147,13 +153,16 @@ export function harm(c, k, max = 0.22) { c.harm = Math.min(1, c.harm + Math.min(
 // Wie weit die Ecken des Autos nach links/rechts reichen (d-Koordinate), samt Krümmung der Strasse
 export const WALL = HALF_W - 0.06;
 export function reach(c, p) {
-  const [L, W] = c.spec.box, h = c.phi + c.beta - p.a, sin = Math.sin(h), cos = Math.cos(h), r = { right: -99, left: 99, rightAt: 0, leftAt: 0 };
+  const [L, W] = c.spec.box, h = c.phi + c.beta - p.a, sin = Math.sin(h), cos = Math.cos(h), r = { right: -99, left: 99, rightAt: 0, leftAt: 0, out: -99, outAt: 0 }, T = c.track, wide = T.bay(c.s - L) || T.bay(c.s + L); // out: so weit über den linken Rand
   for (const l of [-L, 0, L]) for (const w of [-W, W]) {
     const along = l * cos - w * sin, d = c.d + l * sin + w * cos - (p.k * along * along) / 2;
-    if (d > r.right) { r.right = d; r.rightAt = along; } if (d < r.left) { r.left = d; r.leftAt = along; }
+    if (d > r.right) { r.right = d; r.rightAt = along; } if (d < r.left) { r.left = d; r.leftAt = along; } const o = -d - WALL - (wide ? T.bay(c.s + along) : 0); if (o > r.out) { r.out = o; r.outAt = along; }
   }
   return r;
 }
+
+// Meter in der Mauer: rechts positiv, links negativ, 0 = frei
+export const beyond = (e) => (e.right > WALL ? e.right - WALL : e.out > 0 ? -e.out : 0);
 
 function project(c) {
   for (let i = 0; i < 4; i++) {
@@ -171,7 +180,7 @@ export function newRun(wet, free = false) {
 }
 export function score(run, c, dt) {
   const ev = [];
-  run.t += dt; run.time -= dt; run.top = Math.max(run.top, c.v);
+  run.t += dt; if (!c.rest) run.time -= dt; /* geparkt steht die Uhr */ run.top = Math.max(run.top, c.v);
   if (c.flick) { // Umschwung: jeder weitere in Folge zählt mehr
     run.swings = run.t - (run.swingT ?? -9) < 1.6 ? run.swings + 1 : 1; run.swingT = run.t; run.bestSwings = Math.max(run.bestSwings ?? 0, run.swings); run.chain += 60 * Math.min(8, run.swings); run.chainT = 1.4; ev.push('swing');
   }

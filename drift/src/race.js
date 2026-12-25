@@ -1,5 +1,5 @@
 // Rennen eins gegen eins: Gegner am Steuer, Rempler, Rennstand
-import { WALL, reach, step, tow } from './physics.js';
+import { reach, beyond, step, tow } from './physics.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const LANE = 2.4; // Startplätze links und rechts der Mitte
@@ -56,7 +56,7 @@ export function bump(a, b, share = 0.5, loss = 0.62) {
 }
 // Nach einem Rempler darf niemand in der Mauer stecken
 export function hold(c) {
-  const p = c.track.at(c.s), e = reach(c, p), over = e.right > WALL ? e.right - WALL : e.left < -WALL ? e.left + WALL : 0;
+  const p = c.track.at(c.s), over = beyond(reach(c, p));
   if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; }
 }
 export const clock = (t) => `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`;
