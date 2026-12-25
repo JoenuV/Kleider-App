@@ -87,3 +87,7 @@ export const carMat = () => mat(`
  float b=.46+.26*step(-.1,l)+.3*step(.45,l); float sh=max(vC.r,max(vC.g,vC.b));
  vec3 c=vC*b*vec3(.93,.96,1.06); float sp=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.35,.8,-.5)))),10.);
  c+=vec3(.34,.38,.5)*step(.42,sp)*mix(.42,.75,uWet)*(.4+sh*.6); if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { side: THREE.FrontSide });
+// Ausgebrannt: schwarz mit etwas Glut, die Form bleibt lesbar
+export const wreckMat = () => mat(`
+ vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); float b=.5+.3*step(-.1,l)+.45*step(.45,l);
+ vec3 c=vec3(.075,.075,.095)*b; c+=vec3(.55,.17,.03)*step(.72,vn(vP.xz*2.3+vP.y*3.+uT*.7))*.6; gl_FragColor=vec4(fog(c,vP),1.);`, { side: THREE.FrontSide });

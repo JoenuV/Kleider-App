@@ -1,5 +1,5 @@
 // Rennen eins gegen eins: Gegner am Steuer, Rempler, Rennstand
-import { WALL, reach, step } from './physics.js';
+import { WALL, reach, step, tow } from './physics.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const LANE = 2.4; // Startplätze links und rechts der Mitte
@@ -39,7 +39,7 @@ export function rivalDriver() {
 // Zwei gedrehte Rechtecke auf der Strasse: trennt sie und tauscht Schwung aus. Gibt die Wucht zurück, null ohne Berührung.
 // share: Anteil, den a beim Trennen ausweicht; loss: wie viel Schwung der Stoss kostet
 export function bump(a, b, share = 0.5, loss = 0.62) {
-  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 30) return null;
+  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 42) return null;
   const ax = (c) => { const h = c.phi + c.beta; return [[Math.sin(h), -Math.cos(h), c.spec.box[0]], [Math.cos(h), Math.sin(h), c.spec.box[1]]]; };
   const A = ax(a), B = ax(b), half = (Q, nx, nz) => Q.reduce((s, [x, z, l]) => s + Math.abs(x * nx + z * nz) * l, 0);
   let best = 9, nx = 0, nz = 0;
@@ -65,7 +65,7 @@ export const clock = (t) => `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) 
 export function roll(c, lane, stop, dt) {
   c.v = Math.max(0, c.v - ((c.v * c.v) / (2 * Math.max(1.5, stop - c.s))) * dt); if (c.v < 0.4) c.v = 0;
   c.s += c.v * dt; c.d += clamp((lane - c.d) * 1.2, -1.6, 1.6) * Math.min(1, c.v / 8) * dt; c.beta *= Math.exp(-dt * 3); c.steer *= Math.exp(-dt * 5); c.drift = 0; c.touch = 0; c.hit = 0; c.boost = 0; c.braking = true;
-  const p = c.track.at(c.s); c.phi += (p.a - c.phi) * Math.min(1, dt * 4); c.x = p.x + Math.cos(p.a) * c.d; c.z = p.z + Math.sin(p.a) * c.d; c.y = p.y;
+  const p = c.track.at(c.s); c.phi += (p.a - c.phi) * Math.min(1, dt * 4); c.x = p.x + Math.cos(p.a) * c.d; c.z = p.z + Math.sin(p.a) * c.d; c.y = p.y; tow(c, dt);
 }
 export const STOP = 150; // so weit hinter dem Ziel wird geparkt
 
@@ -80,6 +80,7 @@ export class Duel {
     if (this.tFoe) roll(foe, this.lane ?? (foe.d < me.d ? -LANE : LANE), this.end + STOP, dt); else step(foe, this.bot(foe, me, dt), dt);
     if (this.tMe) roll(me, -this.lane, this.end + STOP, dt);
     for (let i = 0; i < 3; i++) { const k = bump(me, foe); if (k === null) break; hold(me); hold(foe); this.bump = Math.max(this.bump, k); } // mehrmals, falls einer an der Mauer steht
+    for (const [a, b] of [[me, foe], [foe, me]]) if (a.tow) { const k = bump(a.tow.b, b, 0); if (k !== null) { hold(b); this.bump = Math.max(this.bump, k); } } // Anhänger: nur der andere weicht aus
     if (!this.tFoe && foe.s >= this.end) this.tFoe = this.t;
     if (!this.tMe && me.s >= this.end) { this.tMe = this.t; this.lane = foe.d < me.d ? -LANE : LANE; me.done = true; return true; }
     return false;

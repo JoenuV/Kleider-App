@@ -13,7 +13,9 @@ npm test        # Testfahrer fährt alle Autos, trocken und nass, und jedes Duel
 npm run build
 ```
 
-Drei Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht es weiter in die Stadt bis zum Parkplatz neben dem Laden, `src/shop.js`), «Infinite» (ohne Uhr und Zeittore, eigene Bestliste; Schluss ist über «Drive home» in der Pause oder wenn das Auto kaputt ist) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
+Vier Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht es weiter in die Stadt bis zum Parkplatz neben dem Laden, `src/shop.js`), «Infinite» (ohne Uhr und Zeittore, eigene Bestliste; Schluss ist über «Drive home» in der Pause oder wenn das Auto kaputt ist) und «Race» (eins gegen eins gegen einen Bot, Ziel in der Stadt).
+
+«FuryRumble» (`src/rumble.js` Logik, `src/crowd.js` Zeichnen): volle Strasse mit bis zu 28 Autos zum Wegrammen, 90 Sekunden oder endlos. Die Auswahl setzt den MadTruck (`src/mad.js`, `ram` und `tow` in `CARS`), andere Autos gehen auch, nehmen aber Schaden. Treffer kurz hintereinander zählen bis x10. Der Anhänger läuft der Kupplung nach (`tow` in `src/physics.js`) und parkt am Schluss am Strassenrand (`Halt` in `src/shop.js`). Der MadTruck räumt auch im normalen Gegenverkehr ab und fährt selbst nie als Verkehr mit.
 
 Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
 

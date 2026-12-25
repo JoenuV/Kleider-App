@@ -20,19 +20,38 @@ export const CARS = [
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
   { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
     top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
+  // Sattelzug: tow = Anhänger (Kupplung hinter der Mitte, Kupplung bis Achse, bis Heck, halbe Breite), ram = schleudert andere Autos weg, ohne selbst Schaden zu nehmen
+  { id: 'mad', box: [2.8, 1.16], tow: { hitch: 1.5, axle: 4.6, tail: 6.35, w: 1.12 }, ram: true, name: 'MadTruck', kind: 'War machine', note: 'Rams everything off the road.',
+    top: 47, acc: 11, grip: 10, slide: 19, angle: 0.4, wet: 0.92, brake: 21, calm: 14, stats: [6, 7, 7, 4] },
 ];
+export const MAD = CARS.findIndex((c) => c.id === 'mad');
 // Womit der Gegenverkehr unterwegs ist: zwei weisse Kastenwagen und zwei blaue Mini-Pritschen, jeder mit eigenem Modell
-const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS[CARS.length - 1];
+const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS.find((c) => c.id === 'kei');
 export const FLEET = [TRUCK, KEI, TRUCK, KEI];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 // phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
-export function newCar(track, spec, wet, d = 0) {
-  const p = track.at(6);
-  return { track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: 0, beta: 0, v: 0, s: 6, d, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 };
+export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, damit er ganz auf der Strecke steht
+export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
+  const p = track.at(s);
+  return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
+    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
+}
+// Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
+export function hitch(c) {
+  if (!c.spec.tow) return c;
+  c.tow ??= { b: { track: c.track, spec: { box: [(c.spec.tow.tail + 0.6) / 2, c.spec.tow.w] }, beta: 0 } }; c.tow.psi = c.phi + c.beta; tow(c, 0, true); return c;
+}
+// Die Achse folgt der Kupplung wie an einer Schnur; Knick begrenzt, das Heck bleibt zwischen den Mauern
+export function tow(c, dt, fresh = false) {
+  const t = c.tow; if (!t) return; const w = c.spec.tow, h = c.phi + c.beta, hx = c.x - Math.sin(h) * w.hitch, hz = c.z + Math.cos(h) * w.hitch;
+  if (fresh || !(Math.hypot(hx - t.ax, hz - t.az) < w.axle * 2)) { t.ax = hx - Math.sin(t.psi) * w.axle; t.az = hz + Math.cos(t.psi) * w.axle; }
+  let psi = Math.atan2(hx - t.ax, t.az - hz); psi = h + clamp(Math.atan2(Math.sin(psi - h), Math.cos(psi - h)), -0.8, 0.8);
+  const p = c.track.at(Math.max(0, c.s - w.hitch - w.tail)), end = (hx - Math.sin(psi) * w.tail - p.x) * Math.cos(p.a) + (hz + Math.cos(psi) * w.tail - p.z) * Math.sin(p.a), lim = WALL - w.w, over = end > lim ? end - lim : end < -lim ? end + lim : 0;
+  if (over) psi += Math.asin(clamp(over / w.tail, -0.9, 0.9)); // Heck zur Strasse drehen
+  const b = t.b, m = b.spec.box[0] - 0.6; t.psi = psi; t.ax = hx - Math.sin(psi) * w.axle; t.az = hz + Math.cos(psi) * w.axle; b.phi = psi; b.v = c.v; b.x = hx - Math.sin(psi) * m; b.z = hz + Math.cos(psi) * m; b.s = Math.max(0, c.s - w.hitch - m); const q = c.track.at(b.s); b.d = (b.x - q.x) * Math.cos(q.a) + (b.z - q.z) * Math.sin(q.a);
 }
 
 export function step(c, input, dt) {
@@ -101,7 +120,7 @@ export function step(c, input, dt) {
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
-  c.k = p.k; c.y = p.y;
+  c.k = p.k; c.y = p.y; tow(c, dt);
 }
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage
