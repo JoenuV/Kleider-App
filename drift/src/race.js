@@ -1,5 +1,5 @@
 // Rennen eins gegen eins: Gegner am Steuer, Rempler, Rennstand
-import { reach, beyond, step, tow } from './physics.js';
+import { reach, beyond, step, tow, lock } from './physics.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 export const LANE = 2.4; // Startplätze links und rechts der Mitte
@@ -30,8 +30,7 @@ export function rivalDriver() {
     if (!drift) drift = v > 13 && Math.abs(lat) > spec.grip * 0.92 && Math.abs(kn) > 0.007;
     else if (Math.abs(kn) < 0.004 || lat * (c.drift || lat) < spec.slide * 0.04) drift = false;
     let far = 0; for (let i = 0; i < 7; i++) far = Math.max(far, Math.abs(T.at(c.s + v * i * 0.2).k));
-    const sg = c.drift || Math.sign(lat);
-    const steer = c.drift ? sg * (((lat * sg) / spec.slide - 0.52) / 0.48) : drift ? Math.sign(lat) : lat / spec.grip;
+    const steer = c.drift ? lock(lat / spec.slide) : drift ? Math.sign(lat) : lat / spec.grip;
     return { steer: clamp(steer, -1, 1), drift, brake: far * v * v * 0.64 > spec.slide * w * 0.95 };
   };
 }
