@@ -5,9 +5,10 @@ import { rng } from './rng.js';
 // Die Vorstadt: Einfamilienhäuser mit Ziegeldach, Mauern, Hecken, Strommasten, Automaten, ab und zu ein 24-h-Laden.
 // Gemalter Atlas 2048 x 2048, Zellen [x, y, Breite, Höhe]. Helle Farben leuchten (cityMat), Wände bleiben darum gedämpft
 const INK = '#06080f', LIT = ['#ffe9a8', '#ffd98a', '#fff6d8', '#ffc877'], WALL = ['#6d6a68', '#5c5148', '#4d5a68', '#74685a'];
-const A = {
+export const A = {
   front: (k) => [(k % 4) * 512, (k >> 2) * 320, 512, 320], side: (k) => [k * 512, 640, 512, 320], mart: [0, 960, 1024, 320], shop: (k) => [1024 + k * 512, 960, 512, 320], flats: (k) => [k * 512, 1280, 512, 512],
   roof: [1024, 1280, 512, 256], block: [1024, 1536, 512, 128], hedge: [1024, 1664, 512, 128], vend: (k) => [1536 + k * 128, 1280, 128, 256], pole: [1920, 1280, 128, 256], shutter: [1536, 1536, 256, 256], plain: (k) => [1792 + (k % 2) * 128, 1536 + (k >> 1) * 128, 128, 128],
+  ad: (k) => [(k % 4) * 256, 1792 + (k >> 2) * 128, 256, 128], wood: (k) => [1024 + k * 512, 1792, 512, 256], // für den Berg (src/hill.js)
 };
 export function suburbTex() {
   const C = document.createElement('canvas'); C.width = C.height = 2048; const x = C.getContext('2d'), t = new THREE.CanvasTexture(C); t.anisotropy = 8;
@@ -48,22 +49,29 @@ export function suburbTex() {
     { const [o, b] = A.pole; box(INK, o, b, 128, 256); box('#fff6d8', o + 7, b + 7, 114, 242); box('#1f9d6b', o + 7, b + 7, 114, 44); box('#ff7a2e', o + 7, b + 54, 114, 20); word('24', o + 64, b + 122, 78, '#c01f2c'); word('OPEN', o + 64, b + 186, 44, '#0c5a3e'); box('#e0303a', o + 7, b + 224, 114, 25); }
     { const [o, b] = A.shutter; box('#4f5768', o, b, 256, 256); for (let i = 0; i < 16; i++) { box(i % 2 ? '#5f6880' : '#535b70', o + 10, b + 30 + i * 14, 236, 13); } box(INK, o, b, 256, 26); box('#7f8798', o, b + 4, 256, 14); box(INK, o, b, 9, 256); box(INK, o + 247, b, 9, 256); }
     for (let k = 0; k < 4; k++) { const [o, b] = A.plain(k); wall(k, o, b, 128, 128); }
+    [['TOUGE', 'TYRES', '#e8e4da', '#c01f2c'], ['REDLINE', 'OIL', '#c4262e', '#f4f1ea'], ['KAZE', 'TUNE', '#f2c23c', INK], ['NIGHT', 'PASS', '#141a30', '#f4f1ea'], ['HAIRPIN', 'BRAKES', '#1f6fb0', '#f4f1ea'], ['SIDEWAYS', 'CLUB', '#e8e4da', INK], ['MIDNIGHT', 'NOODLES', '#d8562a', '#fff0c8'], ['APEX', 'GARAGE', '#1c7a55', '#f4f1ea']].forEach(([s, u, bg, c], k) => { // Werbetafeln, alles erfundene Marken
+      const [o, b, w, h] = A.ad(k); box(INK, o, b, w, h); box(bg, o + 7, b + 7, w - 14, h - 14); x.globalAlpha = .85; x.fillStyle = c; x.beginPath(); x.moveTo(o + 7, b + 96); x.lineTo(o + 249, b + 78); x.lineTo(o + 249, b + 84); x.lineTo(o + 7, b + 102); x.fill(); x.globalAlpha = 1; word(s, o + 128, b + 46, s.length > 6 ? 52 : 62, c); word(u, o + 172, b + 104, 26, c); });
+    for (let k = 0; k < 2; k++) { const [o, b, w, h] = A.wood(k), c = ['#4a3426', '#3b3430'][k]; box(c, o, b, w, h); for (let i = 0; i < 44; i++) { x.globalAlpha = .2 + r() * .3; box(INK, o + i * 12, b, 2 + r() * 2, h); } x.globalAlpha = 1; // altes Holzhaus: Papierfenster, Stoffvorhang, Laterne
+      box('#7b7264', o, b + 8, w, 42); box(INK, o, b + 48, w, 8); for (const [a, q] of [[24, 130], [170, 130], [402, 90]]) { box(INK, o + a - 6, b + 72, q + 12, 146); box('#ffe3a0', o + a, b + 78, q, 134); for (let i = 1; i < 6; i++) box('#4a3424', o + a + q * i / 6 - 2, b + 78, 4, 134); for (let i = 1; i < 4; i++) box('#4a3424', o + a, b + 78 + i * 33, q, 4); }
+      box(INK, o + 314, b + 66, 74, 178); box('#ffd98a', o + 320, b + 72, 62, 172); for (let i = 0; i < 3; i++) { box(['#26436e', '#8f2f2a'][k], o + 320 + i * 21, b + 72, 19, 62); } x.fillStyle = '#ff9a4a'; x.beginPath(); x.ellipse(o + 306, b + 110, 13, 20, 0, 0, 7); x.fill(); box(INK, o + 298, b + 86, 16, 5); box(INK, o + 298, b + 129, 16, 5);
+      box(INK, o + 60, b + 6, 210, 46); box('#e8e0cc', o + 65, b + 10, 200, 38); word(['TEA HOUSE', 'SOBA INN'][k], o + 165, b + 31, 32, INK); box('#22201f', o, b + 228, w, 28); box(INK, o, b, 7, h); box(INK, o + w - 7, b, 7, h); }
     t.needsUpdate = true;
   };
   paint(); document.fonts?.load('64px Nightpass', 'MART').then(paint, () => {}); return t;
 }
 
-const uv = ([a, b, w, h], v0 = 0, v1 = 1, u0 = 0, u1 = 1) => { const e = 3, X = (u) => (a + e + (w - 2 * e) * u) / 2048, Y = (v) => 1 - (b + h - e - (h - 2 * e) * v) / 2048; return [X(u0), Y(v0), X(u1), Y(v0), X(u1), Y(v1), X(u0), Y(v1)]; };
+export const uv = ([a, b, w, h], v0 = 0, v1 = 1, u0 = 0, u1 = 1) => { const e = 3, X = (u) => (a + e + (w - 2 * e) * u) / 2048, Y = (v) => 1 - (b + h - e - (h - 2 * e) * v) / 2048; return [X(u0), Y(v0), X(u1), Y(v0), X(u1), Y(v1), X(u0), Y(v1)]; };
 export const PATH = HALF_W + 2.1; // hier beginnen die Grundstücke
-// Ein Abschnitt Vorstadt; town: Puffer für den Atlas
-export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid }) {
-  const end = i0 + n, lerp = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), g3 = (v) => [v, v, v * 1.05];
+// Bausatz für Häuser am Strassenrand, auch für den Berg (src/hill.js)
+export function kit({ T, r, pt, solid, town }) {
+  const lerp = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), g3 = (v) => [v, v, v * 1.05];
   // Grundstück zwischen Knoten i und j: P(t entlang, d quer, h hoch); folgt so auch engen Kurven
   const lot = (i, j) => { const a = T.node(i), b = T.node(j); return (t, d, h) => lerp(pt(a, d, h), pt(b, d, h), t); };
+  const level = (i, j, y) => { const a = T.node(i), b = T.node(j), m = (a.y + b.y) / 2 + y; return (t, d, h) => { const q = lerp(pt(a, d, 0), pt(b, d, 0), t); return [q[0], m + h, q[2]]; }; }; // waagrecht, für Häuser am Hang
   const face = (P, g, t0, t1, d, h0, h1, u, col, back) => { const [a, b] = (g < 0) !== !!back ? [t0, t1] : [t1, t0]; town.quad(P(a, d, h0), P(b, d, h0), P(b, d, h1), P(a, d, h1), u, col); };
-  const house = (P, g, D, dep, t0, t1, k, low, col) => {
-    const H = low ? 2.8 : 5.5, B = D + g * dep, M = (D + B) / 2, v0 = 0, v1 = low ? .49 : 1, sh = col.map((c) => c * .78), rf = [[.62, .72, 1.02], [.95, .72, .6], [.72, .76, .82], [.6, .82, .78], [.98, .6, .55]][(r() * 5) | 0].map((c) => c * (.8 + r() * .35)), dk = rf.map((c) => c * .66), top = rf.map((c) => c * 1.12);
-    face(P, g, t0, t1, D, 0, H, uv(A.front(k), v0, v1), col); face(P, g, t0, t1, B, 0, H, uv(A.side((k + 1) % 4), v0, v1), sh, true);
+  const house = (P, g, D, dep, t0, t1, k, low, col, front) => { // front: eigenes Bild für ein niedriges Haus
+    const H = front ? 3.3 : low ? 2.8 : 5.5, B = D + g * dep, M = (D + B) / 2, v0 = 0, v1 = low ? .49 : 1, sh = col.map((c) => c * .78), rf = [[.62, .72, 1.02], [.95, .72, .6], [.72, .76, .82], [.6, .82, .78], [.98, .6, .55]][(r() * 5) | 0].map((c) => c * (.8 + r() * .35)), dk = rf.map((c) => c * .66), top = rf.map((c) => c * 1.12);
+    face(P, g, t0, t1, D, 0, H, front ? uv(front) : uv(A.front(k), v0, v1), col); face(P, g, t0, t1, B, 0, H, uv(A.side((k + 1) % 4), v0, v1), sh, true);
     const S = uv(A.side(k % 4), v0, v1); for (const [t, c] of [[t0, sh], [t1, sh]]) { const l = (g < 0) === (t === t0) ? [B, D] : [D, B]; town.quad(P(t, l[0], 0), P(t, l[1], 0), P(t, l[1], H), P(t, l[0], H), S, c); }
     const o = .6, e = .6 / (13 * (t1 - t0) || 1) + .02, R = H + (low ? 1.7 : 1.9) + r() * .5, U = uv(A.roof), style = r(), Y = H - .22, F = D - g * o, K = B + g * o, w = uv(A.plain(k % 4)), a = t0 - e, b = t1 + e, tm = (t0 + t1) / 2, q = (p1, p2, p3, p4, c, u = U) => town.quad(p1, p2, p3, p4, u, c);
     if (style < .45) { q(P(a, F, Y), P(b, F, Y), P(b, M, R), P(a, M, R), top); q(P(a, K, Y), P(b, K, Y), P(b, M, R), P(a, M, R), dk); for (const t of [t0, t1]) q(P(t, D, H), P(t, B, H), P(t, M, R - .15), P(t, M, R - .15), sh, w); } // First entlang der Strasse
@@ -75,6 +83,11 @@ export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube,
   const crate = (i, d, w, dep, h, u, side) => { // Kasten mit Bild zur Strasse (Automaten), Seiten einfarbig
     const n0 = T.node(i), g = Math.sign(d), Q = (z, e, y) => { const o = pt(n0, e, y); return [o[0] + Math.sin(n0.a) * z, o[1], o[2] - Math.cos(n0.a) * z]; }, [a, b] = g < 0 ? [-w / 2, w / 2] : [w / 2, -w / 2];
     town.quad(Q(a, d, .1), Q(b, d, .1), Q(b, d, h), Q(a, d, h), u, [1.05, 1.05, 1.05]); for (const z of [a, b]) solid.quad(Q(z, d, .1), Q(z, d + g * dep, .1), Q(z, d + g * dep, h), Q(z, d, h), undefined, side); solid.quad(Q(a, d, h), Q(b, d, h), Q(b, d + g * dep, h), Q(a, d + g * dep, h), undefined, side); };
+  return { g3, lot, level, face, house, wall, crate };
+}
+// Ein Abschnitt Vorstadt; town: Puffer für den Atlas
+export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid }) {
+  const end = i0 + n, { g3, lot, face, house, wall, crate } = kit({ T, r, pt, solid, town });
   for (let i = i0; i < end; i++) { const p = T.node(i), q = T.node(i + 1), strip = (d0, h0, d1, h1, col) => solid.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), undefined, col);
     for (const g of [-1, 1]) { const a = g * W, o = g * (W + .12); strip(a, 0, a + g * .02, .14, [.5, .52, .56]); strip(a + g * .02, .14, g * PATH, .16, i % 2 ? [.2, .21, .245] : [.225, .235, .27]); strip(g * PATH, .1, g * (PATH + 8), .08, [.1, .12, .12]);
       for (const h of [.42, .74]) strip(o, h, o, h + .1, h > .6 ? [.86, .88, .9] : [.7, .73, .78]); if (i % 2 === 0) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .78, c[2] + f[1]], [c[0], c[1] + .78, c[2]], undefined, [.66, .68, .73]); } } }

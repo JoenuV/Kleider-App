@@ -6,6 +6,7 @@ import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
+import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, ZONE } from '../src/biome.js';
 import { forecast } from '../src/weather.js';
 import { Traffic, outcome } from '../src/traffic.js';
@@ -211,4 +212,18 @@ test('Gerader Drift: leicht gegenlenken oder loslassen hält das Auto quer und g
     assert.equal(hits, 0, id + ' in der Wand'); assert.ok(most < .12 && Math.abs(c.d) < 2, id + ` nicht gerade ${most} ${c.d}`); assert.ok(c.v > 20, id);
   }
   const t = Track.street(), c = newCar(t, CARS[0], false); c.v = 25; for (let i = 0; i < 260; i++) { t.ensure(c.s + 500); step(c, { steer: i < 40 ? 1 : i < 130 ? -.5 : -1, drift: true }, 1 / 120); } assert.equal(c.drift, -1);
+});
+test('Berg: Szenen kommen gemischt, nur mitten im Berg, und nichts ragt in die Fahrbahn', () => {
+  const seen = {}, W = 6, SEG = 30; let all = 0;
+  for (let s = 1; s < 60; s++) {
+    const t = new Track(s * 7717, false, s % 2 ? 'berg' : 'zufall'); t.ensure(4000); assert.equal(t.scene(0) ?? t.scene(1), null);
+    for (let k = 0; k < 60; k++) {
+      const S = t.scene(k); if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
+      const pts = [], quad = (...q) => pts.push(...q.slice(0, 4)), B = { quad }, i0 = k * SEG, prof = Array.from({ length: SEG + 1 }, (_, i) => t.profile(k * 60 + Math.min(59.99, i * 2))), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
+      const tube = (i, d, h0, h1, R, c, R1 = R, N = 6, off = 0) => { const n = t.node(i), e = pt(n, d, h0); for (const q of [-R, R]) for (const h of [h0, h1]) { const p = pt(n, d + q, h); pts.push([p[0] + Math.sin(n.a) * off, p[1], p[2] - Math.cos(n.a) * off]); } }, beam = (i, d0, d1, h0, h1) => pts.push(pt(t.node(i), d0, h0), pt(t.node(i), d1, h1)), board = (i, d, h, w) => { const n = t.node(i); pts.push(pt(n, d - w / 2, h), pt(n, d + w / 2, h)); };
+      buildHill({ T: t, r: rng(k * 7919 + 13), i0, n: SEG, W, gy: (i, d) => (d > 0 ? prof[i - i0].w : 0), board, tube, beam, solid: B, town: B, pt, S0: k * 60 }, S); assert.ok(pts.length > 20);
+      for (const p of pts) { let best = 1e9, n; for (let i = i0 - 2; i <= i0 + SEG + 2; i++) { const q = t.node(i), e = (p[0] - q.x) ** 2 + (p[2] - q.z) ** 2; if (e < best) { best = e; n = q; } } const d = (p[0] - n.x) * Math.cos(n.a) + (p[2] - n.z) * Math.sin(n.a), h = p[1] - n.y; assert.ok(p.every(Number.isFinite)); assert.ok(h > 5 || Math.abs(d) > W - .1, `${S}: d ${d.toFixed(2)} h ${h.toFixed(2)}`); }
+    }
+  }
+  for (const S of ['dorf', 'hof', 'rast', 'galerie', 'schrein']) assert.ok(seen[S] > all * .02, S); assert.ok(seen.null > all * .35 && seen.null < all * .75);
 });

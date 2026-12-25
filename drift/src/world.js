@@ -4,6 +4,7 @@ import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fen
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { suburbTex, buildSuburb } from './suburb.js';
+import { buildHill } from './hill.js';
 import { GATE } from './physics.js';
 import { ZONE } from './biome.js';
 import { floraTex, cellUv, crown } from './flora.js';
@@ -55,9 +56,9 @@ export class World {
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
   goHome() { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP); this.paint(); }
-  paint() { if (this.track.city) this.m.city ??= cityMat(cityTex()); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
+  paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex()); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
   build(k) {
-    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0);
+    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0), scene = bio === 'berg' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
     if (bio === 'stadt') {
@@ -74,14 +75,14 @@ export class World {
       const p = T.node(i), q = T.node(i + 1), s = i * STEP, e = s + STEP, A = prof[i - i0], B = prof[i - i0 + 1];
       const slope = (M, d0, d1) => M.quad(pt(p, d0, gy(i, d0)), pt(p, d1, gy(i, d1)), pt(q, d1, gy(i + 1, d1)), pt(q, d0, gy(i + 1, d0)), undefined, EARTH);
       const strip = (M, d0, h0, d1, h1, uv, col) => M.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
-      strip(road, -W, 0, W, 0, [-W, s, W, s, W, e, -W, e], bio === 'vorort' ? [1, 1, 2] : PETAL);
+      strip(road, -W, 0, W, 0, [-W, s, W, s, W, e, -W, e], bio === 'vorort' || (scene && scene !== 'schrein' && i > i0 + 1 && i < i0 + SEG - 2) ? [1, 1, 2] : PETAL); // Lichtkreise der Laternen
       if (A.w > .12 || B.w > .12) { const c = 2.6 - A.w, f = 2.6 - B.w; wall.quad(pt(p, W, 0), pt(p, W + .25, A.w), pt(q, W + .25, B.w), pt(q, W, 0), [c, s, 2.6, s, 2.6, e, f, e]); wall.quad(pt(p, W + .25, A.w), pt(p, W + .8, A.w + .02), pt(q, W + .8, B.w + .02), pt(q, W + .25, B.w), [2.6, s, 2.7, s, 2.7, e, 2.6, e]); }
       if (bio === 'reis') for (const g of [-1, 1]) { const o = g * W; strip(ground, o, 0, o + g * 1.4, -.55, undefined, EARTH); strip(rice, o + g * 1.4, -.55, o + g * 40, -.6, [o + g * 1.4, s, o + g * 40, s, o + g * 40, e, o + g * 1.4, e]); }
       else { if (A.w <= .12) strip(ground, W, 0, W + .8, 0, undefined, EARTH); slope(ground, W + .8, W + 8); slope(ground, W + 8, W + 28); strip(ground, -W, 0, -W - 1.2, -.1, undefined, EARTH); slope(ground, -W - 1.2, -W - 9); slope(ground, -W - 9, -W - 28); }
       // Leitplanke, im Bambuswald stattdessen beidseits ein Zaun
       for (const f of [-1, 1]) {
         if (bio === 'bambus') { const o = f * (W + (f > 0 && Math.max(A.w, B.w) > .12 ? -.03 : .04)); strip(fence, o, -.05, o + f * .04, 1.5, [0, s, 1.5, s, 1.5, e, 0, e]); continue; }
-        if (bio === 'vorort' || (f > 0 && Math.max(A.w, B.w) > .5)) continue;
+        if (bio === 'vorort' || (f > 0 && Math.max(A.w, B.w) > .5) || (scene === 'hof' && f < 0 && i > i0 + 2 && i < i0 + 27) || (scene === 'schrein' && f > 0 && Math.abs(i - i0 - 14.5) < 2)) continue;
         const g = f * (W + .1), n = (a, h0, b, h1, c) => strip(solid, g - f * a, h0, g - f * b, h1, undefined, c); n(0, .42, 0, .46, ink); n(.02, .46, .1, .56, blue); n(.1, .56, .02, .64, hi); n(.02, .64, .1, .74, blue); n(.1, .74, 0, .84, hi); n(0, .84, 0, .89, ink);
         if (i % 2 === 0) { const a = pt(p, g + f * .08, -.3), c = pt(p, g + f * .08, .8), u = [Math.sin(p.a) * .16, 0, -Math.cos(p.a) * .16], add = (v) => [v[0] + u[0], v[1], v[2] + u[2]]; solid.quad(a, add(a), add(c), c, undefined, [.25, .29, .4]); }
       }
@@ -95,7 +96,7 @@ export class World {
     const tube = (i, d, h0, h1, R0, col, R1 = R0, N = 6, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a); for (let j = 0; j < N; j++) { const a = j / N * 6.2832, b = (j + 1) / N * 6.2832, P = (t, h, R) => { const o = pt(n, d + Math.cos(t) * R, h), z = Math.sin(t) * R + off; return [o[0] + f * z, o[1], o[2] + g * z]; }; solid.quad(P(a, h0, R0), P(b, h0, R0), P(b, h1, R1), P(a, h1, R1), undefined, col.map((c) => c * (.72 + .38 * Math.sin(a + 2.4)))); } };
     const beam = (i, d0, d1, h0, h1, H, t, col, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) solid.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); solid.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); solid.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
-    this[bio]({ T, r, i0, W, S0, gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, prof });
+    this[bio]({ T, r, i0, W, S0, gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, prof, scene, n: SEG });
     for (const c of T.corners) if (c.radius < 82 && c.end > S0 && c.s < S0 + SEG * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
       const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
       board(i, c.dir > 0 ? -W - .5 : W - .12, (c.dir > 0 ? .95 : 1) + fen, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
@@ -106,11 +107,13 @@ export class World {
     if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex())));
     this.gate(G, i0, pt); return G;
   }
-  berg({ r, W, gy, board, any, tint, cell, prof, i0 }) {
-    for (let j = 0; j < 40; j++) { const i = any(), d = W + 3.5 + r() * 20, z = 8 + r() * 6; board(i, d, gy(i, d) - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint()); } // Bergwald
-    for (let j = 0; j < 26; j++) { const i = any(), z = 3 + r() * 2, d = W + 1.6 + r() * 2; board(i, d, Math.min(gy(i, d), prof[i - i0].w) - .3, z, z * .9, cell(2), -.3, tint()); }
-    for (let j = 0; j < 24; j++) { const i = any(), d = -W - 3.2 - r() * 16, z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); board(i, d, (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
-    for (let j = 0; j < 14; j++) { const i = any(), z = 2 + r() * 1.4; board(i, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
+  berg(o) {
+    const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -11 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
+    for (let j = 0; j < 40; j++) { const i = any(), z = 8 + r() * 6; let d = W + 3.5 + r() * 20; if (near > 0 && in_(i)) d = Math.max(d, W + near + r() * 6); if (scene === 'galerie') d = Math.max(d, W + 1.8 + z * .55); if (scene === 'schrein' && Math.abs(i - i0 - 15) < 5) { if (d < W + 17) continue; } board(i, d, gy(i, d) - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint()); } // Bergwald
+    for (let j = 0; j < 26; j++) { const i = any(), z = 3 + r() * 2, d = W + 1.6 + r() * 2; if ((near > 0 && in_(i)) || (scene === 'galerie' && in_(i)) || (scene === 'schrein' && Math.abs(i - i0 - 15) < 4)) continue; board(i, d, Math.min(gy(i, d), prof[i - i0].w) - .3, z, z * .9, cell(2), -.3, tint()); }
+    for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
+    for (let j = 0; j < 14; j++) { const i = any(), z = 2 + r() * 1.4; if (near < 0 && in_(i)) continue; board(i, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
+    buildHill(o, scene);
   }
   // Kirschblüten: Bäume beidseits, Lampions an der Schnur, rote Tore über der Strasse
   sakura({ T, r, i0, W, gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, pt, first, mid }) {

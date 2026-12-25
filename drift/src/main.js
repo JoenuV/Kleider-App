@@ -131,8 +131,8 @@ function boot() {
     } else {
       const k = 1 - Math.exp(-dt * 6.5), v = car.v / 45; cama += (car.phi + car.beta * .12 - cama) * k; roll += (car.beta * -.13 - roll) * (1 - Math.exp(-dt * 4)); shake *= Math.exp(-dt * 7);
       const beside = foe && mode !== 'end' ? clamp(1.6 - Math.abs(car.s - foe.s) / 7, 0, 1) : 0; pair += (beside - pair) * (1 - Math.exp(-dt * 2.5)); // Gegner daneben: Kamera etwas zurück und zu ihm hin
-      const R = (port ? 5.9 : 5.6) + B.back + v * .7 + pair * (port ? 1.5 : .5), H = (port ? 3.05 : 2.5) + B.up, s = Math.sin(cama), c = Math.cos(cama), j = ink.calm ? 0 : shake + (car.boost > 0 ? .03 : 0), n = () => (Math.random() - .5) * j;
-      const side = clamp(-car.d * .12, -.6, .6) + (foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .22 : .08) : 0) + (car.tow && !park ? clamp(-Math.sin(car.tow.psi - car.phi) * 2.6, -1.9, 1.9) : 0); cam.position.set(p.x - s * R + c * side + n(), p.y + H + n(), p.z + c * R + s * side + n()); cam.up.set(c * Math.sin(roll), Math.cos(roll), s * Math.sin(roll));
+      const R = (port ? 5.9 : 5.6) + B.back + v * .7 + pair * (port ? 1.5 : .5), H = (port ? 3.05 : 2.5) + B.up, s = Math.sin(cama), c = Math.cos(cama); duck += ((model.cam && [-16, 0, 12].some((m) => track.scene(Math.floor((car.s + m) / 60)) === 'galerie') ? 1 : 0) - duck) * (1 - Math.exp(-dt * 5)); const h0 = H - duck * Math.max(0, H - 5.7), j = ink.calm ? 0 : shake + (car.boost > 0 ? .03 : 0), n = () => (Math.random() - .5) * j;
+      const side = clamp(-car.d * .12, -.6, .6) + (foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .22 : .08) : 0) + (car.tow && !park ? clamp(-Math.sin(car.tow.psi - car.phi) * 2.6, -1.9, 1.9) : 0); cam.position.set(p.x - s * R + c * side + n(), p.y + h0 + n(), p.z + c * R + s * side + n()); cam.up.set(c * Math.sin(roll), Math.cos(roll), s * Math.sin(roll));
       { const q = foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .36 : .12) : 0; aim.set(p.x + s * (3.2 + B.far) + c * q, p.y + (port ? -.05 : .55), p.z - c * (3.2 + B.far) + s * q); } if (mode === 'count' && !ink.calm) return intro(port);
       if (park && !park.halt) { // Einparken: die Kamera bleibt auf der Strasse stehen und schaut auf Laden und Parkplatz
         if (park.phase > 0) orbE += dt; const t = Math.min(1, orbE / 2.8), e = t * t * (3 - 2 * t), q = track.at(track.home), X = Math.sin(q.a), Z = Math.cos(q.a), spot = (v, u, d, h) => v.set(q.x + X * u + Z * d, q.y + h, q.z - Z * u + X * d);
@@ -150,6 +150,7 @@ function boot() {
     }
     settle();
   }
+  let duck = 0; // hohe Kamera des Sattelzugs: in der Galerie unter das Dach
   const NEARBY = { back: 0, up: 0, far: 0 }; // Kamera: normale Autos; der Sattelzug braucht mehr Abstand (model.cam)
   const aim = new THREE.Vector3(), eye = new THREE.Vector3(), at3 = new THREE.Vector3();
   function settle() {

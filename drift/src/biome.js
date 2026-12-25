@@ -19,10 +19,15 @@ export function zones(seed, place = 'berg', ohne = []) {
   return (n) => { n = Math.max(0, n); while (list.length <= n) { const bag = [...all]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === list[list.length - 1]) bag.push(bag.shift()); list.push(...bag); } return list[n]; };
 }
 const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];
+// Abwechslung am Berg: jeder 60-m-Abschnitt kann eine Szene haben (src/hill.js), dafür wird das Gelände ebener
+export const SCENE = 60, HILL = { dorf: { w: .1, r1: .1, r2: 14 }, hof: { l1: -.1, l2: -13 }, rast: { l1: -.1, l2: -13 }, galerie: {}, schrein: { w: .1, r1: 3.4, r2: 20 } };
+const BAG = [['dorf', .17], ['hof', .15], ['rast', .1], ['galerie', .09], ['schrein', .07]]; // Anteile, der Rest bleibt Wald
+export function hill(seed, k) { const pick = (n) => { let v = rng((seed ^ 0x4111) + n * 7919)(); for (const [s, p] of BAG) if ((v -= p) < 0) return s; return null; }, me = pick(k); return k < 2 || me === pick(k - 1) ? null : me; }
 // Querschnitt bei Meter s; at(s) liefert die Landschaft, city den Beginn der Stadt am Schluss
-export function profile(at, s, city = Infinity) {
+export function profile(at, s, city = Infinity, scene) {
   const me = at(s), P = BIOMES[me], lo = Math.floor(s / ZONE) * ZONE, hi = lo + ZONE, o = { ...P };
   if (P.hard) return o;
+  const S = HILL[scene]; if (S) { const d = s - Math.floor(s / SCENE) * SCENE; for (const e in S) { const u = Math.min(1, Math.min(d, SCENE - d) / (e[1] === '2' ? 22 : 14)); o[e] += (S[e] - o[e]) * u * u * (3 - 2 * u); } }
   for (const [n, d] of [[at(lo - 1), s - lo], ...(hi < city ? [[at(hi), hi - s]] : []), ['stadt', city - s]]) { if (n === me || s < 0) continue; const Q = BIOMES[n], len = Q.hard ? 90 : 45, u = Math.max(0, 1 - d / len), k = u * u * (3 - 2 * u) * (Q.hard ? 1 : .5); if (k) for (const e of KEYS) o[e] += (Q[e] - o[e]) * k; }
   return o;
 }

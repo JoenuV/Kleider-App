@@ -1,5 +1,5 @@
 import { rng } from './rng.js';
-import { ZONE, zones, profile } from './biome.js';
+import { ZONE, SCENE, zones, profile, hill } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
@@ -11,7 +11,7 @@ export { rng };
 
 export class Track {
   constructor(seed, race = false, place = 'berg') {
-    this.r = rng(seed); this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : []); this.mixed = place === 'zufall';
+    this.r = rng(seed); this.seed = seed; this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : []); this.mixed = place === 'zufall';
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
@@ -21,7 +21,9 @@ export class Track {
   }
   // Landschaft und Geländequerschnitt bei Meter s
   biome(s) { const z = Math.floor(s / ZONE); return s >= this.city ? 'stadt' : this.zone(z > 0 && this.city - z * ZONE < 120 ? z - 1 : z); } // kein Wechsel mehr kurz vor der Stadt
-  profile(s) { return profile((q) => this.biome(q), s, this.city); }
+  // Szene am Berg im Abschnitt k (60 m), nur mitten im Berg
+  scene(k) { const s = k * SCENE, b = (m) => this.biome(m) === 'berg'; return k > 1 && b(s) && b(s - 1) && b(s + SCENE) ? hill(this.seed, k) : null; }
+  profile(s) { return profile((q) => this.biome(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
