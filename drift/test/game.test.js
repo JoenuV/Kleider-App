@@ -96,18 +96,18 @@ test('Einparken: das Auto berührt weder Laden noch Nachbarhaus', () => {
   for (let n = 0; !p.done && n < 1800; n++) { p.step(1 / 60); const a = c.phi - t.at(c.s).a; for (const f of [-2.15, 0, 2.05]) for (const r of [-.86, .86]) { const u = c.s - t.home + Math.cos(a) * f - Math.sin(a) * r, d = c.d + Math.sin(a) * f + Math.cos(a) * r; assert.ok(d < FRONT - .3 || (d < 16 && u > BAY - 2.2 && u < BAY + 2.2), `Ecke ${u} ${d}`); } }
   assert.ok(p.done);
 });
-test('Landschaften: Zufall wechselt durch alle fünf, einzeln bleibt fest, die Kurven sind überall dieselben', () => {
+test('Landschaften: Zufall wechselt durch alle, einzeln bleibt fest, die Kurven sind überall dieselben', () => {
   const all = Object.keys(BIOMES), starts = new Set();
   for (let s = 0; s < 60; s++) {
     const t = new Track(s, false, 'zufall'), b = Array.from({ length: 20 }, (_, i) => t.biome(i * ZONE + 1)); starts.add(b[0]); t.ensure(3000);
     for (let i = 1; i < 20; i++) assert.notEqual(b[i], b[i - 1]);
-    for (let i = 0; i < 20; i += 5) assert.equal(new Set(b.slice(i, i + 5)).size, 5);
-    const one = all[s % 5], o = new Track(s, false, one); o.ensure(3000); for (let m = -300; m < 9000; m += 60) assert.equal(o.biome(m), one);
+    for (let i = 0; i + all.length <= 20; i += all.length) assert.equal(new Set(b.slice(i, i + all.length)).size, all.length);
+    const one = all[s % all.length], o = new Track(s, false, one); o.ensure(3000); for (let m = -300; m < 9000; m += 60) assert.equal(o.biome(m), one);
     for (let i = 0; i < 1400; i++) assert.ok(Math.abs(t.nodes[i].x - o.nodes[i].x) < 1e-9 && Math.abs(t.nodes[i].z - o.nodes[i].z) < 1e-9);
     const r = new Track(s, true, 'zufall'); for (let m = 0; m < r.city; m += 60) assert.notEqual(r.biome(m), 'stadt'); assert.equal(r.biome(r.finish), 'stadt');
     t.goHome(1800); for (const k of [t, r]) { let p = k.profile(2), y = k.nodes[1].y; for (let m = 4; m < (k.city + 200); m += 2) { const q = k.profile(m), g = k.nodes[m / 2].y - k.nodes[m / 2 - 1].y; for (const e of ['w', 'r1', 'l1', 'r2', 'l2']) assert.ok(Math.abs(q[e] - p[e]) < 1.6, `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, `Knick bei ${m}: ${y} ${g}`); p = q; y = g; } }
   }
-  assert.equal(starts.size, 5); assert.equal(PLACES.length, 6);
+  assert.equal(starts.size, 6); assert.equal(PLACES.length, 7);
 });
 test('Schaden: sauber gefahren bleibt das Auto heil, wer ständig in die Wand fährt raucht zuerst und ist dann kaputt', () => {
   for (const spec of CARS) for (const wet of [false, true]) {
@@ -194,4 +194,13 @@ test('Anhänger schleudert in Kurven nach aussen, schwingt um und beruhigt sich 
   for (const seed of [1, 2, 3]) { const t = new Track(seed), c = newCar(t, CARS[MAD], false), H = human(); let u; for (let i = 0; i < 120 * 90; i++) { t.ensure(c.s + 500); if (i % 2 === 0) u = H(c); step(c, u, 1 / 120); const off = c.tow.psi - c.phi; if (Math.abs(c.k) > .008) { bends++; const e = off * Math.sign(c.k); if (e > .03) outside++; most = Math.max(most, e); } if (off > .3) left++; if (off < -.3) right++; } }
   assert.ok(outside / bends > .85, 'nur ' + outside / bends); assert.ok(most > .5 && most < 1); assert.ok(left > 100 && right > 100);
   const t = Track.street(), c = newCar(t, CARS[MAD], false); c.v = 25; c.tow.out = .5; for (let i = 0; i < 120 * 4; i++) { t.ensure(c.s + 500); step(c, { steer: 0 }, 1 / 120); } assert.ok(Math.abs(c.tow.psi - c.phi) < .05, 'pendelt weiter ' + (c.tow.psi - c.phi));
+});
+test('Hin und her: schnelles Umlegen wirft das Auto in der Kurve herum, ohne in die Wand zu fahren', () => {
+  for (const spec of CARS) for (const per of [.45, .7, 1]) {
+    let swings = 0, bends = 0, hits = 0, lo = 0, hi = 0, best = 0;
+    for (const seed of [1, 2, 3, 4]) { const t = new Track(seed); t.ensure(9000); for (const co of t.corners.filter((q) => q.s > 200 && q.turn > .6).slice(0, 5)) {
+      const p = t.at(co.s - 90), c = newCar(t, spec, false), H = human(), run = newRun(false, true); Object.assign(c, { s: co.s - 90, x: p.x, z: p.z, phi: p.a, d: 0, v: spec.top * .72 }); let u, T = 0; bends++;
+      for (let i = 0; i < 1500 && c.s < co.end; i++) { if (c.s < co.s + 4) { if (i % 2 === 0) u = H(c); } else { T += 1 / 120; u = { steer: co.dir * (Math.floor(T / per + 1 - .35 / per) % 2 ? -1 : 1), drift: true }; } step(c, u, 1 / 120); score(run, c, 1 / 120); if (c.s > co.s + 4) { swings += c.flick; if (c.hit) hits++; lo = Math.min(lo, c.beta); hi = Math.max(hi, c.beta); } } best = Math.max(best, run.bestSwings ?? 0); } }
+    const id = spec.id + ' Takt ' + per; assert.ok(swings / bends > 1.5, id + ' nur ' + swings / bends); assert.ok(hits / bends < .8, id + ' Aufpralle ' + hits / bends); assert.ok(lo < -.35 && hi > .35, id + ' Winkel ' + lo + ' ' + hi); assert.ok(best >= 2, id);
+  }
 });

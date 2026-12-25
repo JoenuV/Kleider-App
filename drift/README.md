@@ -17,7 +17,9 @@ Vier Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht e
 
 «FuryRumble» (`src/rumble.js` Logik, `src/crowd.js` Zeichnen): volle Strasse mit bis zu 28 Autos zum Wegrammen, 90 Sekunden oder endlos. Die Auswahl setzt den MadTruck (`src/mad.js`, `ram` und `tow` in `CARS`), andere Autos gehen auch, nehmen aber Schaden. Treffer kurz hintereinander zählen bis x10. Der Anhänger hängt an der Kupplung und schleudert in Kurven gefedert nach aussen (`tow` in `src/physics.js`) und parkt am Schluss am Strassenrand (`Halt` in `src/shop.js`). Der MadTruck räumt auch im normalen Gegenverkehr ab und fährt selbst nie als Verkehr mit.
 
-Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
+Hin und her driften (`flick`, `manji` in `src/physics.js`): Wer im Drift den Lenker schnell von einer Seite auf die andere reisst, wirft das Heck sofort herum. Danach folgt das Auto 1.5 s lang der Strasse, nur die Karosserie schwingt. Langsames Gegenlenken macht wie bisher den Bogen weiter. Jeder weitere Umschwung in Folge zählt mehr Punkte.
+
+Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 

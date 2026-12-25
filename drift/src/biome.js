@@ -8,6 +8,7 @@ export const BIOMES = {
   sakura: { name: 'Cherry blossoms', tip: 'Only the cherry blossom forest.', w: 1.1, r1: 2.8, r2: 9, l1: -1.6, l2: -6, g: .8, fog: [.13, .09, .22], sky: [1.18, .93, 1.12] },
   bambus: { name: 'Bamboo', tip: 'Only the bamboo forest.', w: 0, r1: .6, r2: 3.5, l1: -.3, l2: -1.5, g: .6, fog: [.035, .13, .13], sky: [.85, 1.12, 1] },
   reis: { name: 'Rice fields', tip: 'Only the rice fields.', w: 0, r1: -.7, r2: -.7, l1: -.7, l2: -.7, g: .12, hard: true, fog: [.06, .125, .27], sky: [1.05, 1.08, 1.15] },
+  vorort: { name: 'Suburbs', tip: 'Only quiet streets with houses.', w: 0, r1: .05, r2: .05, l1: -.05, l2: -.05, g: .3, hard: true, fog: [.055, .09, .2], sky: [1, 1, 1.04] },
   stadt: { name: 'City', tip: 'Only the city.', w: 0, r1: .1, r2: .1, l1: -.1, l2: -.1, g: .3, hard: true, fog: [.05, .085, .19], sky: [1, 1, 1] },
 };
 export const PLACES = ['zufall', ...Object.keys(BIOMES)];

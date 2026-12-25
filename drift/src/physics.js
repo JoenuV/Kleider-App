@@ -37,7 +37,7 @@ export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, da
 export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
   const p = track.at(s);
   return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
+    drift: 0, driftT: 0, flipT: 0, held: 9, manji: 0, flick: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
 }
 // Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
 export function hitch(c) {
@@ -64,17 +64,21 @@ export function step(c, input, dt) {
   const { spec, track } = c;
   const w = 1 + (spec.wet - 1) * c.wet; // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
   c.steer = ease(c.steer, clamp(input.steer, -1, 1), 11, dt);
-  c.hit = 0;
+  c.hit = 0; c.flick = 0;
   c.braking = !!input.brake;
 
   // Drift einleiten, Richtung wechseln, beenden
   if (!c.drift && input.drift && Math.abs(c.steer) > 0.15 && c.v > 11) {
-    c.drift = Math.sign(c.steer); c.driftT = 0; c.flipT = 0;
+    c.drift = Math.sign(c.steer); c.driftT = 0; c.flipT = 0; c.held = 9; c.manji = 0;
   }
   if (c.drift) {
     c.driftT += dt;
     c.flipT = c.steer * c.drift < -0.55 ? c.flipT + dt : 0;
-    if (input.drift && c.flipT > 0.28) { c.drift = -c.drift; c.flipT = 0; }
+    // Hin und her: wer den Lenker schnell von einer Seite auf die andere reisst, wirft das Heck sofort herum (flick).
+    // Langsames Gegenlenken macht wie bisher nur den Bogen weiter und dreht erst nach einer Weile um
+    c.held = c.steer * c.drift > 0.4 ? 0 : c.held + dt; c.manji = Math.max(0, c.manji - dt);
+    const flick = input.drift && c.steer * c.drift < -0.5 && c.held < 0.3 && c.beta * c.drift > spec.angle * 0.45;
+    if (flick || (input.drift && c.flipT > 0.28)) { c.drift = -c.drift; c.flipT = 0; if (flick) { c.flick = 1; c.manji = MANJI; c.held = 0; } }
     if (c.v < 8) c.drift = 0;
     else if (!input.drift) {
       if (c.driftT > 0.9) c.boost = Math.min(1.5, c.driftT * 0.45);
@@ -83,13 +87,16 @@ export function step(c, input, dt) {
   }
   const into = c.steer * c.drift; // 1 = eindrehen, -1 = gegenlenken
   const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * into) * (1 + 0.12 * c.wet) : c.steer * 0.07;
-  c.beta = ease(c.beta, want, c.drift ? 5.5 : 5.5 - 1.5 * c.wet, dt);
+  c.beta = ease(c.beta, want, c.drift ? (c.manji > 0 ? 7.5 : 5.5) : 5.5 - 1.5 * c.wet, dt);
 
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
-  const lat = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
+  // Beim Hin und Her (sway 0..1) schwingt nur die Karosserie, der Weg folgt der Strasse und pendelt leicht mit dem Lenker
+  const sway = c.drift ? Math.min(1, c.manji / 0.45) : 0, wide = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
+  const lat = wide + (c.steer * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
-  c.phi += (rate + c.k * c.v * 0.36) * dt;
+  c.phi += (rate + c.k * c.v * (0.36 + 0.64 * sway)) * dt;
+  if (sway) { const q = track.at(c.s), d = clamp(-c.d * 0.06, -0.2, 0.2); c.phi += (q.a + d - c.phi) * Math.min(1, 1.8 * sway * dt); }
 
   // Längsdynamik
   c.boost = Math.max(0, c.boost - dt);
@@ -130,7 +137,7 @@ export function step(c, input, dt) {
 }
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage
-export const SMOKE = 0.4;
+export const SMOKE = 0.4, MANJI = 1.5; // MANJI: so viele Sekunden nach einem Umschwung hilft die Strasse mit
 export function harm(c, k, max = 0.22) { c.harm = Math.min(1, c.harm + Math.min(k, max)); }
 
 // Wie weit die Ecken des Autos nach links/rechts reichen (d-Koordinate), samt Krümmung der Strasse
@@ -161,6 +168,9 @@ export function newRun(wet, free = false) {
 export function score(run, c, dt) {
   const ev = [];
   run.t += dt; run.time -= dt; run.top = Math.max(run.top, c.v);
+  if (c.flick) { // Umschwung: jeder weitere in Folge zählt mehr
+    run.swings = run.t - (run.swingT ?? -9) < 1.6 ? run.swings + 1 : 1; run.swingT = run.t; run.bestSwings = Math.max(run.bestSwings ?? 0, run.swings); run.chain += 60 * Math.min(8, run.swings); run.chainT = 1.4; ev.push('swing');
+  }
   if (c.drift && Math.abs(c.beta) > 0.2) {
     run.held += dt; run.chainT = 1.4;
     const m = Math.min(8, 1 + Math.floor(run.held / 1.5));
