@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
 import { Duel, LANE, rivalSpec } from '../src/race.js';
+import { HOVER, OVER } from '../src/physics.js';
+import { ERAS, zoneOf, JUMP } from '../src/time.js';
 import { WasteTrack, STRIKE } from '../src/waste.js';
 import { SkyTrack, TAKE } from '../src/sky.js';
 import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
@@ -368,5 +370,25 @@ test('Special als Rennen: alle fünf Zonen, dann Stadt und Ziel, der Gegner komm
     const A = CARS.find((c) => c.id === i), B = CARS.find((c) => c.id === j), T = new WasteTrack(seed, true), me = newCar(T, A, false, -LANE), foe = newCar(T, rivalSpec(B, A), false, LANE), D = new Duel(me, foe), H = human(); let u, k = 0;
     assert.deepEqual([0, 1, 2, 3, 4, 5].map((z) => T.biome(z * 600 + 300)), ['reis', 'ruine', 'wueste', 'sturm', 'schlucht', 'oel']); assert.equal(T.city % 60, 0); assert.ok(T.city >= 3600 && T.city < 3900, 'Stadt bei ' + T.city); assert.ok(T.finish > T.city + 300); assert.equal(T.biome(T.finish), 'stadt');
     for (; k < 120 * 200 && !(D.tMe && D.tFoe); k++) { if (k % 2 === 0) u = H(me); if (!D.tMe) step(me, u, 1 / 120); D.step(1 / 120); } assert.ok(D.tMe && D.tFoe, `${i} gegen ${j}: ${D.tMe} ${D.tFoe}`); assert.ok(Math.abs(D.tMe - D.tFoe) < 25, 'Abstand ' + (D.tMe - D.tFoe));
+  }
+});
+
+test('DeLorean: fährt auf Rädern, hebt auf Wunsch ab, fliegt über den Verkehr und landet wieder', () => {
+  const spec = CARS.find((c) => c.id === 'delo'), T = new Track(12), c = newCar(T, spec, false), H = human(); let top = 0;
+  const run = (s) => { let u; for (let i = 0; i < s * 120; i++) { if (i % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.ok(c.alt >= 0 && c.alt < HOVER + .4); assert.ok(Math.abs(c.d) < 6); top = Math.max(top, c.v); } };
+  run(6); assert.equal(c.alt, 0); assert.equal(c.air, 0); c.up = true; run(3); assert.ok(Math.abs(c.alt - HOVER) < .05 && c.air === 1); assert.ok(Math.abs(c.y - T.at(c.s).y - c.alt) < .01);
+  const F = new Traffic(T, 'off'), o = F.spawn(c.s, CARS[0]); o.s = c.s + 1; o.d = c.d; F.place(o); assert.equal(F.step(c, 1 / 120, null), null); // drüber hinweg
+  const M = new Mob(T, [CARS[0]], false), m = M.add(c.s, 2, 0); m.d = c.d; M.place(m); assert.equal(M.step(c, 1 / 120, false).length, 0);
+  c.up = false; run(3); assert.equal(c.alt, 0); assert.equal(c.air, 0); assert.ok(HOVER > OVER);
+  c.up = true; c.harm = 0; run(20); assert.equal(c.harm, 0, 'in der Luft gibt es keine Mauern'); assert.ok(top > JUMP && top < 52, 'Spitze ' + top); assert.ok(spec.top < CARS.find((q) => q.id === 'kaze').top);
+});
+test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder zurück', () => {
+  assert.equal(JUMP.toFixed(1), (88 * .44704).toFixed(1));
+  for (const race of [false, true]) for (const seed of [2, 77]) {
+    const T = new Track(seed, race, 'berg'), base = T.zone; T.ensure(1500); const k = T.nodes.map((n) => n.x), at = 700; let n = 0;
+    for (const E of [...ERAS.slice(1), ERAS[0]]) {
+      T.shift(zoneOf(E, Math.floor(at / 600), T.biome(at), base), 250, E.west); T.ensure(2000); assert.ok(T.biome(at) && (!E.zones || E.zones.includes(T.biome(at)))); assert.ok(T.nodes.slice(0, k.length).every((q, i) => q.x === k[i]));
+      for (let i = 1; i < T.nodes.length; i++) { const g = (T.nodes[i].y - T.nodes[i - 1].y) / 2; assert.ok(Number.isFinite(g) && g < .001 && g > -.09, `${E.year} ${i * 2} ${g}`); if (i > 126) assert.ok(Math.abs(g - (T.nodes[i - 1].y - T.nodes[i - 2].y) / 2) < .0031); } n++;
+    } assert.equal(n, 4); assert.equal(T.zone, base); assert.equal(T.biome(at), 'berg'); if (race) assert.equal(T.biome(T.finish), 'stadt');
   }
 });

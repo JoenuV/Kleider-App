@@ -16,6 +16,7 @@ export class Puffs {
         float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
         float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
         void main(){vec2 p=q;float r=length(p),t=v.y;
+        if(v.w>5.5){float k=v.z+floor(t*7.)*2.1;p=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float w=(vn(vec2(p.x*11.+k*5.,k))-.5)*.34*(1.-4.*p.x*p.x),b=max(0.,1.-abs(p.y-w)*26.)*step(abs(p.x),.47)+pow(max(0.,1.-r*2.),3.)*.35;gl_FragColor=vec4(mix(vec3(.2,.55,1.),vec3(.92,.98,1.),b)*b*t,0.);return;} // Blitz der Zeitmaschine
         if(v.w>4.5){float d=abs(r*2.-.84);gl_FragColor=vec4(vec3(1.,.72,.42)*smoothstep(.13,0.,d)*t*t*.55,0.);return;}
         if(v.w>3.5){float g=pow(max(0.,1.-r*2.),2.2);gl_FragColor=vec4(mix(vec3(1.,.36,.07),vec3(1.,.86,.56),t*t)*g*t*.95,0.);return;}
         if(v.w>2.5){float k=v.z+t*9.;p=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);if(max(abs(p.x)*1.5,abs(p.y))>.34)discard;gl_FragColor=vec4(mix(vec3(.05,.055,.08),vec3(1.,.4,.08),step(.2,p.x+p.y)*t),1.);return;}

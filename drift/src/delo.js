@@ -113,6 +113,6 @@ export function buildDelo() {
   }
   const lamps = X2.map((x) => new THREE.Vector3(x * .74, .73, 2.08));
   const pop = (k) => { const e = ss(0, 1, k); body.position.y = LIFT * e; light.visible = k > .02; soft.opacity = jet.opacity = e; for (const a of arms) { a.arm.rotation.z = -a.x * 1.5708 * ss(0, .75, k); a.arm.position.set(-a.x * .07 * e, -.13 * e, 0); a.hub.visible = a.cone.visible = k > .3; } root.userData.air = k; }; pop(0);
-  const fly = (h) => { light.visible = light.visible && h < .4; for (const a of arms) a.cone.scale.y = 1 + 2.2 * Math.min(1, h); }; // hoch oben: kein Lichtkreis am Boden, dafür längere Strahlen
+  const fly = (h) => { light.visible = light.visible && h < 4.5; light.position.y = -h; light.scale.set(1 + h * .22, 1, 1 + h * .22);  for (const a of arms) a.cone.scale.y = 1 + 2.2 * Math.min(1, h); }; // die Lichtkreise bleiben am Boden, ganz hoch oben gibt es keine mehr, dafür längere Strahlen
   return { root, body, wheels, tails: [tail], R: RY, flux: true, pipes: [[-.62, .335, 2.2, 1.2], [.62, .335, 2.2, 1.2]], lamps, brake(on) { tail.map = on ? hot.map : dim.map; }, pop, fly };
 }

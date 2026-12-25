@@ -25,7 +25,9 @@ Lenker loslassen bei New (`glide`): Das Auto behält den Winkel und rutscht der 
 
 Spin (`twirl` in `src/physics.js`): ohne Drift den Lenker abrupt von einem Anschlag zum anderen reissen (höchstens `RIP` = 0,2 s) dreht das Auto einmal ganz herum (360 Grad). Wer den Lenker dort hält, rutscht bei 180 Grad rückwärts, beim Loslassen dreht es fertig. Kommt gleich nach dem Reissen Drift dazu, war es nur Schwung und der Spin bricht ab. Die Geste zählt nur mit Daumen oder Maus (`input.thumb`), auf der Tastatur ist es die Taste E. `spin` ist der Drehwinkel, `head(c)` die Richtung der Nase. Ein 360 dauert gut anderthalb Sekunden (`WHIRL`), dabei schleudert das Auto erst zur einen, dann zur anderen Seite (`fling`), und am Schluss schwingt das Heck nach. Braucht rund 40 km/h, der MadTruck kann es wegen des Anhängers nicht.
 
-Der DeLorean (`src/delo.js`) schwebt: `pop` hebt ihn beim Losfahren an und klappt die Räder waagrecht, beim Parkieren am Schluss und im dichten Verkehr von «FuryRumble» steht er auf den Rädern. Regen macht ihm nichts aus. Ab 88 Meilen pro Stunde (142 km/h) zieht er kurz zwei Feuerspuren (`flux` in `src/main.js`).
+Der DeLorean (`src/delo.js`) fährt auf Rädern. Mit dem Knopf «Fly» (Taste F) hebt er auf `HOVER` Meter ab und gleitet über den Verkehr, mit «Land» setzt er wieder auf (`glide` in `src/physics.js`). In der Luft ist er etwas langsamer, dafür gibt es keine Mauern und Regen macht nichts aus.
+
+Zeitsprung (`src/time.js`): Bei 88 Meilen pro Stunde (`JUMP`, 142 km/h) verschwindet er mit zwei Feuerspuren (`vanish` und `appear` in `src/main.js`) und taucht am gleichen Ort in einem anderen Jahr auf, der Reihe nach 1955, 2015, 1885 und 1985 (`ERAS`). Die Kurven bleiben, Landschaft und Himmel wechseln (`Track.shift`). Jeder Sprung gibt 880 Punkte. Danach lädt er 20 Sekunden auf, das zeigt der Balken unter der Jahreszahl neben dem Tacho, grün heisst bereit. Im Himmel-Level wechselt nur der Himmel, mit 40 Sekunden Pause.
 
 Tempo: in den Einstellungen unter «Speed» km/h oder mph, lange Strecken stehen dann in Meilen (`tempo` und `weg` in `src/main.js`). Gerechnet und gespeichert wird immer in Metern.
 

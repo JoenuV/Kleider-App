@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Track, STEP, rng } from './track.js';
+import { Track, STEP, HALF_W, rng } from './track.js';
 import { ZONE, WASTE } from './biome.js';
 // Special der beiden Endzeit-Autos: Reisfelder bei Nacht, in der Ferne schlägt eine Atombombe ein, dann geht es hinein ins Ödland.
 export const STRIKE = 130, SHOCK = 5.2; // Einschlag bei diesem Meter, so viele Sekunden später kommt die Druckwelle an
@@ -21,6 +21,7 @@ export class WasteTrack extends Track {
 
 const text = (l, w = 512, h = 192) => { const C = document.createElement('canvas'); C.width = w; C.height = h; const x = C.getContext('2d'), t = new THREE.CanvasTexture(C), draw = () => { const r = rng(l.length * 71); x.fillStyle = '#6b4a30'; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = ['rgba(40,22,14,.5)', 'rgba(150,100,60,.4)', 'rgba(20,12,10,.4)'][i % 3]; x.fillRect(r() * w, r() * h, 6 + r() * 60, 2 + r() * 12); } x.strokeStyle = '#1a100c'; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12); x.fillStyle = '#f0dfb4'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '84px Nightpass,Impact,sans-serif'; l.split('|').forEach((s, i, a) => x.fillText(s, w / 2, h / 2 + (i - (a.length - 1) / 2) * 82, w - 50)); t.needsUpdate = true; }; draw(); document.fonts?.load('84px Nightpass', l).then(draw, () => {}); return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); };
 let signs; const sign = (b) => (signs ??= { ruine: text('TURN|BACK'), wueste: text('NO WATER|300 KM'), sturm: text('STORM|AHEAD'), schlucht: text('RAIDERS|KEEP OUT'), oel: text('GAS IS|LIFE') })[b];
+let old; const westSign = () => (old ??= text('GOLD MINE|2 MILES'));
 
 // Bausteine: alles in Metern neben der Strasse, d = quer, h = hoch, u = längs ab Knoten i
 function kit({ T, solid, ground, town, pt, r }) {
@@ -34,8 +35,10 @@ function kit({ T, solid, ground, town, pt, r }) {
   const heap = (i, d, h, R, H, col, B = solid, N = 7) => { const c = at(i, d + (r() - .5) * R * .4, h + H, (r() - .5) * R * .4), e = Array.from({ length: N }, (_, k) => { const a = k / N * 6.2832, q = R * (.75 + r() * .4); return at(i, d + Math.cos(a) * q, h - .2, Math.sin(a) * q); }), m = e.map((p) => p.map((v, k) => v * .45 + c[k] * .55 + (k === 1 ? H * .1 * (r() + .2) : (r() - .5) * R * .16))); for (let k = 0; k < N; k++) { const n = (k + 1) % N, v = .8 + r() * .4; B.quad(e[k], e[n], m[n], m[k], undefined, dim(col, v)); B.quad(m[k], m[n], c, c, undefined, dim(col, v * 1.08)); } };
   // Düne: langer Rücken mit scharfem Kamm
   const dune = (i, d, h, L, w, H, yaw) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), P = (a, x, y) => at(i, d + x * cy + a * sy, h + y, a * cy - x * sy), n = 9; for (let k = 0; k < n; k++) { const f = (t) => Math.sin(t / n * Math.PI) ** .8, a = (k / n - .5) * L, b = ((k + 1) / n - .5) * L, s0 = Math.sin(k * .9) * w * .12, s1 = Math.sin((k + 1) * .9) * w * .12; ground.quad(P(a, -w * (.25 + .75 * f(k)), -.3), P(b, -w * (.25 + .75 * f(k + 1)), -.3), P(b, s1, H * f(k + 1)), P(a, s0, H * f(k)), undefined, [1.1, 1.1, 1.1]); ground.quad(P(a, s0, H * f(k)), P(b, s1, H * f(k + 1)), P(b, w * .5 * (.25 + .75 * f(k + 1)), -.3), P(a, w * .5 * (.25 + .75 * f(k)), -.3), undefined, [.72, .66, .66]); } };
+  // Kaktus: steht im Wilden Westen, wo später die Autowracks liegen
+  const cactus = (i, d, h, u) => { const H = 2.6 + r() * 2, G = [.2, .34, .17], g = Math.sign(d); d = g * Math.max(Math.abs(d), HALF_W + 2.1); bent(i, [[d, h - .3, u], [d, h + H * .5, u], [d + .05, h + H, u]], .26, .2, G, 7); for (const [s, k, l] of [[1, .4, .9], [-1, .55, .7]]) if (r() < .85) bent(i, [[d, h + H * k, u], [d + s * .7, h + H * k + .1, u], [d + s * .78, h + H * k + l + r() * .5, u]], .15, .12, G, 6); };
   // Autowrack
-  const husk = (i, d, h, u, yaw, { roll = 0, pitch = 0, col } = {}) => { col ??= [[.44, .2, .1], [.3, .24, .22], [.5, .31, .16], [.36, .15, .11]][(r() * 4) | 0]; const o = { yaw, roll, pitch }, cy = Math.cos(yaw), sy = Math.sin(yaw), up = roll > 1.6 || roll < -1.6 ? -1 : 1, off = (a) => [d + a * sy, u + a * cy]; brick(i, [d, h + .55, u], [1.75, .6, 4.2], col, o); const [q, w] = off(-.15); brick(i, [q + Math.sin(-roll) * .55 * cy, h + .55 + .55 * up, w], [1.5, .5, 2], dim(col, .8), { ...o, top: .82 }); brick(i, [q + Math.sin(-roll) * .55 * cy, h + .55 + .56 * up, w], [1.56, .28, 1.7], [.03, .03, .045], { ...o, top: .9 }); for (const s of [-1, 1]) for (const z of [-1.3, 1.3]) brick(i, [d + s * .8 * cy + z * sy, h + .3, u + z * cy - s * .8 * sy], [.16, .5, .5], [.05, .045, .05], o); };
+  const husk = (i, d, h, u, yaw, { roll = 0, pitch = 0, col } = {}) => { if (T.west) { if (h < 3) cactus(i, d, h, u); return; } col ??= [[.44, .2, .1], [.3, .24, .22], [.5, .31, .16], [.36, .15, .11]][(r() * 4) | 0]; const o = { yaw, roll, pitch }, cy = Math.cos(yaw), sy = Math.sin(yaw), up = roll > 1.6 || roll < -1.6 ? -1 : 1, off = (a) => [d + a * sy, u + a * cy]; brick(i, [d, h + .55, u], [1.75, .6, 4.2], col, o); const [q, w] = off(-.15); brick(i, [q + Math.sin(-roll) * .55 * cy, h + .55 + .55 * up, w], [1.5, .5, 2], dim(col, .8), { ...o, top: .82 }); brick(i, [q + Math.sin(-roll) * .55 * cy, h + .55 + .56 * up, w], [1.56, .28, 1.7], [.03, .03, .045], { ...o, top: .9 }); for (const s of [-1, 1]) for (const z of [-1.3, 1.3]) brick(i, [d + s * .8 * cy + z * sy, h + .3, u + z * cy - s * .8 * sy], [.16, .5, .5], [.05, .045, .05], o); };
   return { at, brick, bent, heap, dune, husk, dim };
 }
 
@@ -96,7 +99,7 @@ const Z = {
 // Ein Abschnitt Ödland; gibt die Feuerstellen als [x, y, z, Grösse] an G weiter
 export function buildWaste(bio, o, G) {
   const K = kit(o), { first, i0, W, T } = o, { at, bent } = K; o.fires = []; Z[bio](o, K); G.userData.fires = o.fires;
-  if (first) { const i = i0 + 6, d = -W - 2.7, B = new o.Buf(), P = (x, h, u) => at(i, d + x, h, u); for (const x of [-1.3, 1.3]) bent(i, [[d + x, -.3, .1], [d + x, 3.5, .1]], .08, .07, STEEL, 4); B.quad(P(-1.75, 1.7, 0), P(1.75, 1.95, 0), P(1.75, 3.4, 0), P(-1.75, 3.15, 0)); G.add(B.mesh(sign(bio))); }
+  if (first) { const i = i0 + 6, d = -W - 2.7, B = new o.Buf(), P = (x, h, u) => at(i, d + x, h, u); for (const x of [-1.3, 1.3]) bent(i, [[d + x, -.3, .1], [d + x, 3.5, .1]], .08, .07, STEEL, 4); B.quad(P(-1.75, 1.7, 0), P(1.75, 1.95, 0), P(1.75, 3.4, 0), P(-1.75, 3.15, 0)); G.add(B.mesh(T.west ? westSign() : sign(bio))); }
   // Boden bis zum Horizont
   for (let i = i0; i < i0 + o.n; i += 5) for (const g of [-1, 1]) { const y = (j) => o.gy(Math.min(j, i0 + o.n), g * (W + 28)), a = T.node(i), b = T.node(i + 5); o.ground.quad(o.pt(a, g * (W + 28), y(i)), o.pt(b, g * (W + 28), y(i + 5)), o.pt(b, g * 105, y(i + 5) - .2), o.pt(a, g * 105, y(i) - .2)); o.ground.quad(o.pt(a, g * 105, y(i) - .2), o.pt(b, g * 105, y(i + 5) - .2), o.pt(b, g * 270, y(i + 5) + 3), o.pt(a, g * 270, y(i) + 3)); }
 }

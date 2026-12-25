@@ -40,12 +40,21 @@ export class Track {
   land(s) { return this.biome(s); } // Querschnitt neben der Strasse
   profile(s) { return profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
+  // Gefälle bei Meter s, je nach Landschaft
+  fall(s) {
+    const flat = this.level === undefined ? 1 : Math.max(0, Math.min(1, 1 - (s - this.level) / 120)), g = profile((q) => this.land(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
+    return (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g;
+  }
+  // Zeitsprung: gleiche Kurven, andere Landschaft. Ab Meter `from` wird die Höhe neu gerechnet, danach muss die Welt neu gebaut werden
+  shift(zone, from, west = false) {
+    this.zone = zone; this.west = west; this.stations = new Map(); this.lay = null; let last;
+    for (let i = Math.max(1, Math.floor(from / STEP)); i < this.nodes.length; i++) { const want = this.fall(i * STEP); last = last === undefined ? want : Math.min(last + 0.003, Math.max(last - 0.003, want)); this.nodes[i].y = this.nodes[i - 1].y + last * STEP; }
+  }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
-    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120), g = profile((q) => this.land(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
-    const want = (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g, o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
+    const want = this.fall(s), o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
     const grade = Math.min(last + 0.003, Math.max(last - 0.003, want)); // das Gefälle ändert sich immer weich
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
   }

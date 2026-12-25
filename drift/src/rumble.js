@@ -1,4 +1,4 @@
-import { head } from './physics.js';
+import { head, OVER } from './physics.js';
 // FuryRumble: Strasse voller Autos zum Wegrammen. Reine Logik, das Zeichnen macht crowd.js
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const FULL = 28, LANES = [-4.2, -1.45, 1.45, 4.2], RUSH = 90; // so viele Autos zugleich; zwei Spuren je Richtung; Sekunden eines Laufs auf Zeit
@@ -42,6 +42,7 @@ export class Mob {
   }
   // Berührt das Rechteck b (Zugmaschine oder Anhänger) ein Auto?
   ram(me, b, ev) {
+    if (me.alt > OVER) return; // der DeLorean fliegt drüber
     const h = head(b), fx = Math.sin(h), fz = -Math.cos(h);
     for (const c of this.cars) {
       if (c.h > 2.2 || (c.fly && c.fly < 0.5)) continue; const hit = this.touch(b, c); if (!hit) continue; // fliegt drüber oder gerade erst weggeschleudert
@@ -67,6 +68,7 @@ export class Mob {
   }
   // Autos aus dem normalen Gegenverkehr übernehmen, sobald der Truck sie berührt
   adopt(me, flow, kindOf, ev) {
+    if (me.alt > OVER) return;
     flow.cars = flow.cars.filter((c) => {
       if (c.crashed || !this.touch(me, c, 0.9) && !(me.tow && this.touch(me.tow.b, c, 0.9))) return true;
       const o = this.add(c.s, 2, kindOf(c.model)); o.d = c.d; o.v = c.v; this.place(o); this.ram(me, me, ev); if (!o.fly && me.tow) this.ram(me, me.tow.b, ev); if (!o.fly) { this.launch(o, Math.sin(me.phi) * me.v, -Math.cos(me.phi) * me.v, 7, 1); ev.push({ type: 'hit', car: o, power: me.v, chain: false }); } return false;

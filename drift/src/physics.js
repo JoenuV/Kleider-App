@@ -24,9 +24,9 @@ export const CARS = [
   // Sattelzug: tow = Anhänger (Kupplung hinter der Mitte, Kupplung bis Achse, bis Heck, halbe Breite), ram = schleudert andere Autos weg, ohne selbst Schaden zu nehmen
   { id: 'mad', box: [2.8, 1.16], tow: { hitch: 1.5, axle: 4.6, tail: 6.35, w: 1.12 }, ram: true, name: 'MadTruck', kind: 'War machine', note: 'Rams everything off the road.',
     top: 47, acc: 11, grip: 10, slide: 19, angle: 0.4, wet: 0.92, brake: 21, calm: 14, stats: [6, 7, 7, 4] },
-  // schwebt: Regen ändert nichts. Das Verhalten bei 88 Meilen pro Stunde steht in main.js (flux)
-  { id: 'delo', box: [2.16, 1.03], name: 'DeLorean', kind: 'Flying time machine', note: 'Hovers, so rain does not matter. Try 88 mph.',
-    top: 54, acc: 13, grip: 9, slide: 19.6, angle: 0.72, wet: 1, brake: 22, calm: 15, stats: [9, 8, 7, 9] },
+  // fährt auf Rädern, fly: kann auf Knopfdruck abheben (glide). Zeitsprung bei 88 Meilen pro Stunde: main.js (flux) und time.js
+  { id: 'delo', box: [2.16, 1.03], fly: true, name: 'DeLorean', kind: 'Flying time machine', note: 'Can lift off. Hit 88 mph to jump in time.',
+    top: 46, acc: 10.5, grip: 9, slide: 19.4, angle: 0.72, wet: 0.84, brake: 22, calm: 15, stats: [6, 6, 7, 9] },
   // zweites Endzeit-Auto: rammt wie der MadTruck, aber schnell und ohne Anhänger (tough: Mauern schaden weniger)
   { id: 'demon', box: [2.72, 1.13], ram: true, tough: 0.65, name: 'MadDemon', kind: 'Wasteland muscle', note: 'Blown V8 with spikes. Rams and drifts.',
     top: 56, acc: 17.5, grip: 9.4, slide: 21.5, angle: 0.72, wet: 0.84, brake: 24, calm: 16, stats: [10, 10, 6, 9] },
@@ -102,7 +102,7 @@ function free(c, input, dt, w) {
   // und nach einem Umschwung (sway) schwingt fast nur die Karosserie, der Weg folgt der Strasse
   c.sway = c.drift ? ease(c.sway, Math.min(1, c.manji / 0.6), 8, dt) : 0;
   const sway = c.sway, away = c.drift ? ramp(0, 0.35, -s * Math.sign(c.k)) * (1 - even) : 0, soft = Math.max(even, away);
-  const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip * (1 + 1.4 * c.air);
+  const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip * (1 + (track.fly ? 1.4 : 0.9) * c.air);
   const lat = wide + (s * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
@@ -139,7 +139,7 @@ function fixed(c, input, dt, w, swipe) {
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
   // Beim Hin und Her (sway 0..1) schwingt nur die Karosserie, der Weg folgt der Strasse und pendelt leicht mit dem Lenker
   c.side = c.drift ? ease(c.side, c.drift, 7, dt) : 0; c.sway = c.drift ? ease(c.sway, Math.max(Math.min(1, c.manji / 0.45), c.sweep * (1 - ramp(0, 0.6, into))), 10, dt) : 0;
-  const sway = c.sway, wide = c.drift ? spec.slide * (0.52 * c.side + 0.48 * c.steer) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip * (1 + 1.4 * c.air);
+  const sway = c.sway, wide = c.drift ? spec.slide * (0.52 * c.side + 0.48 * c.steer) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip * (1 + (c.track.fly ? 1.4 : 0.9) * c.air);
   const lat = wide + (c.steer * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
@@ -177,7 +177,7 @@ export function settle(c, dt) { if (!c.spin) return; const to = Math.round(c.spi
 // weich abgebremst, an der Leitplanke vorbei hineingeführt und steht am Schluss gerade vor den Zapfsäulen
 const PIT = 32;
 function arrive(c) {
-  if (!c.valet || c.pit || c.d > -2) return;
+  if (!c.valet || c.pit || c.air || c.d > -2) return;
   const k = Math.floor((c.s + 26) / SCENE), left = k * SCENE + PIT - c.s; if (k === c.served || left < 2 || (c.v * c.v) / (2 * left) > 75 || c.track.scene(k) !== 'tank') return;
   if (c.d < -HALF_W - 0.4 || (!c.drift && !c.spin && c.steer < -0.25 && c.phi - c.track.at(c.s).a < -0.06)) { c.pit = k * SCENE + PIT; c.brake = Math.max(16, (c.v * c.v) / (2 * left)); }
 }
@@ -196,13 +196,24 @@ const LANE_FLY = 11;
 function soar(c, input, p, dt) {
   const up = c.track.lift(c.s); c.air = ramp(0.3, 6, up); const wide = 3.6 + (LANE_FLY - 3.6) * ramp(20, 45, up), room = 5.6 * ramp(60, 95, up);
   c.climb = ease(c.climb, clamp(input.lift ?? 0, -1, 1) * 9.5, 5, dt); const to = c.alt + c.climb * dt; c.alt = clamp(to, -room, room); if (c.alt !== to) c.climb = 0;
-  if (!c.air) return; const over = Math.abs(c.d) - (wide - 2.5); if (over > 0) { const sg = Math.sign(c.d), k = Math.min(1, over / 2.5); if ((c.phi - p.a) * sg > -0.12) c.phi += (p.a - sg * 0.12 - c.phi) * Math.min(1, (2 + 14 * k * k) * dt); }
+  if (c.air) keep(c, p, wide, dt);
+}
+function keep(c, p, wide, dt) {
+  const over = Math.abs(c.d) - (wide - 2.5); if (over > 0) { const sg = Math.sign(c.d), k = Math.min(1, over / 2.5); if ((c.phi - p.a) * sg > -0.12) c.phi += (p.a - sg * 0.12 - c.phi) * Math.min(1, (2 + 14 * k * k) * dt); }
   const out = Math.abs(c.d) - wide; if (out > 0) { const m = Math.sign(c.d) * out * Math.min(1, 9 * dt); c.x -= Math.cos(p.a) * m; c.z -= Math.sin(p.a) * m; c.d -= m; }
+}
+
+// Abheben im normalen Spiel (spec.fly): up = gewünscht. Steigt weich auf HOVER und gleitet dort über dem Verkehr, etwas langsamer als auf Rädern
+export const HOVER = 2.75, OVER = 1.8; // OVER: ab dieser Höhe berührt es andere Autos nicht mehr
+export function glide(c, p, dt) {
+  const to = c.up && !c.pit && !c.rest ? HOVER : 0; if (!to && !c.alt) { c.air = c.climb = 0; return; }
+  c.climb += (9 * (to - c.alt) - 5.6 * c.climb) * dt; c.alt = Math.max(0, c.alt + c.climb * dt); if (!to && c.alt < 0.03) c.alt = c.climb = 0;
+  c.air = ramp(0.2, 1.5, c.alt); if (c.air) keep(c, p, 4.8, dt);
 }
 
 export function step(c, input, dt) {
   const { spec, track } = c;
-  const w = 1 + (spec.wet - 1) * c.wet; // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
+  const w = 1 + (spec.wet - 1) * c.wet * (1 - c.air); // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
   const s0 = c.steer; c.steer = ease(c.steer, c.spin && !c.undo ? 0 : clamp(input.steer, -1, 1), 11, dt); const swipe = (c.steer - s0) / dt;
   c.hit = 0; c.flick = 0;
   c.braking = !!input.brake; twirl(c, input, dt);
@@ -232,7 +243,7 @@ export function step(c, input, dt) {
 
     // Längsdynamik
     c.boost = Math.max(0, c.boost - dt);
-    const top = (c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0)) + 8 * c.air;
+    const top = (c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0)) + (track.fly ? 8 : -4) * c.air;
     let a = spec.acc * (c.boost > 0 ? 1.7 : 1) * (1 - (c.v / top) ** 2);
     if (c.drift) a = Math.max(a, -5) - 1.2;
     if (c.spin) a = Math.min(a, 0) - 5; // quer und rückwärts kostet Tempo
@@ -256,7 +267,7 @@ export function step(c, input, dt) {
     c.gap = over ? 0 : Math.min(WALL - e.right, -e.out);
     if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; c.touch = Math.sign(over); c.touchAt = over > 0 ? e.rightAt : e.outAt; }
   };
-  if (track.fly) soar(c, input, p, dt);
+  if (track.fly) soar(c, input, p, dt); else if (spec.fly) glide(c, p, dt);
   if (c.air > 0.02) c.gap = 9; else push();
   if (c.touch) {
     const at = c.s + c.touchAt, along = p.a + (c.touch < 0 ? Math.atan((track.bay(at - 1) - track.bay(at + 1)) / 2) : 0), rel = c.phi - along; // Richtung der Wand, am Rastplatz steht sie schräg
