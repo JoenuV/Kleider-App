@@ -27,6 +27,9 @@ export const CARS = [
   // schwebt: Regen ändert nichts. Das Verhalten bei 88 Meilen pro Stunde steht in main.js (flux)
   { id: 'delo', box: [2.16, 1.03], name: 'DeLorean', kind: 'Flying time machine', note: 'Hovers, so rain does not matter. Try 88 mph.',
     top: 54, acc: 13, grip: 9, slide: 19.6, angle: 0.72, wet: 1, brake: 22, calm: 15, stats: [9, 8, 7, 9] },
+  // zweites Endzeit-Auto: rammt wie der MadTruck, aber schnell und ohne Anhänger (tough: Mauern schaden weniger)
+  { id: 'demon', box: [2.72, 1.13], ram: true, tough: 0.65, name: 'MadDemon', kind: 'Wasteland muscle', note: 'Blown V8 with spikes. Rams and drifts.',
+    top: 56, acc: 17.5, grip: 9.4, slide: 21.5, angle: 0.72, wet: 0.84, brake: 24, calm: 16, stats: [10, 10, 6, 9] },
 ];
 export const MAD = CARS.findIndex((c) => c.id === 'mad');
 // Womit der Gegenverkehr unterwegs ist: zwei weisse Kastenwagen und zwei blaue Mini-Pritschen, jeder mit eigenem Modell
@@ -149,7 +152,7 @@ function fixed(c, input, dt, w, swipe) {
 // dort hält, bleibt bei 180 Grad stehen und rutscht rückwärts, beim Loslassen dreht das Auto fertig. Mit Anhänger geht das nicht.
 // Zählt nur mit dem Daumen oder der Maus (input.thumb), Tasten springen immer. Taste E löst es dort direkt aus
 const RIP = 0.2; // so viele Sekunden darf der Weg von Anschlag zu Anschlag höchstens dauern
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, WHIRL = 4.3; // WHIRL: Drehtempo in rad/s, ein 360 dauert so gut anderthalb Sekunden
 function twirl(c, input, dt) {
   c.spun = 0; const u = input.steer; let rip = 0; c.wayL = u < -0.75 ? 0 : c.wayL + dt; c.wayR = u > 0.75 ? 0 : c.wayR + dt;
   if (input.thumb && !input.drift && !c.spin && ((u > 0.75 && c.wayL < RIP) || (u < -0.75 && c.wayR < RIP))) { rip = Math.sign(u); c.wayL = c.wayR = 9; }
@@ -162,9 +165,10 @@ function twirl(c, input, dt) {
   c.spinT += dt; if (input.drift && c.spinT < 0.2) c.undo = true; // gleich darauf Drift gedrückt: es war nur der Schwung in die Kurve
   if (c.undo) { c.whirl = 0; c.spin = ease(c.spin, 0, 9, dt); if (Math.abs(c.spin) < 0.01) c.spin = 0; return; }
   const sg = Math.sign(c.spin) || Math.sign(c.whirl) || 1, at = Math.abs(c.spin), stay = press && c.v > 6 && at < Math.PI + 0.3 && !c.pit, err = (stay ? Math.PI : TAU) - at;
-  c.whirl = ease(c.whirl, sg * Math.min(9, err * 6 + (stay ? 0 : 0.4)), at < 1.5 ? 11 : 24, dt); c.spin += c.whirl * dt; if (c.hit) c.foul = true;
+  c.whirl = ease(c.whirl, sg * Math.min(WHIRL, err * 5 + (stay ? 0 : 1.2)), at < 1.5 ? 11 : 24, dt); c.spin += c.whirl * dt; if (c.hit) c.foul = true;
   if (stay && err < 0.2) { c.back += dt; if (c.back > 0.25 && !c.halfway) { c.halfway = true; if (!c.foul) c.spun = 180; } }
-  if (Math.abs(c.spin) >= TAU - 0.004) { c.spin = c.whirl = 0; if (!c.halfway && !c.foul) c.spun = 360; }
+  if (Math.abs(c.spin) >= TAU - 0.02) { c.turn += sg * 6; c.spin = c.whirl = 0; // das Heck schwingt noch einmal nach
+    if (!c.halfway && !c.foul) c.spun = 360; }
 }
 // Ausserhalb von step (Ziel, Garage): eine angefangene Pirouette zu Ende drehen
 export function settle(c, dt) { if (!c.spin) return; const to = Math.round(c.spin / TAU) * TAU; c.spin += (to - c.spin) * (1 - Math.exp(-5 * dt)); if (Math.abs(to - c.spin) < 0.005) c.spin = 0; }
@@ -214,7 +218,10 @@ export function step(c, input, dt) {
       c.drift = Math.sign(c.steer); c.driftT = 0; c.manji = c.peak = c.idle = c.flipT = 0; c.swung = false; c.held = 9; c.side = c.drift;
     }
     (c.fixed ? fixed : free)(c, input, dt, w, swipe);
-    if (c.spin) { const q = track.at(c.s), d = clamp(-c.d * 0.06, -0.2, 0.2); c.phi += (q.a + d - c.phi) * Math.min(1, 2.6 * (1 - ramp(1.2, 3, c.back)) * dt); } // beim Drehen hilft die Strasse mit, beim langen Rückwärtsrutschen immer weniger
+    if (c.spin) { // Beim Drehen hilft die Strasse mit, beim langen Rückwärtsrutschen immer weniger. Dazu schleudert es das Auto erst zur einen, dann zur anderen Seite (fling)
+      const q = track.at(c.s), sg = Math.sign(c.spin), room = clamp((HALF_W - 2.3 - c.d * sg * Math.sign(Math.sin(Math.abs(c.spin) + 0.8))) / 3, 0, 1), fling = c.undo ? 0 : 0.17 * sg * Math.sin(Math.min(TAU, Math.abs(c.spin) + 0.8)) * room, d = clamp(-c.d * 0.06, -0.2, 0.2) + fling;
+      c.phi += (q.a + d - c.phi) * Math.min(1, 4.2 * (1 - ramp(1.2, 3, c.back)) * dt);
+    }
 
     // Einlenken ohne Anschlag: in der ersten Sekunde eines Drifts nähert sich das Auto der Mauer auf der Innenseite nur weich,
     // so bleibt Platz für den ersten Schwung. Wer länger voll einschlägt, trifft sie trotzdem
@@ -257,7 +264,7 @@ export function step(c, input, dt) {
       const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel))) * (c.touch < 0 && track.bay(at) ? 0.4 : 1); // Leitplanke an Ein- und Ausfahrt ist gutmütig
       c.phi = along - rel * 0.25;
       c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
-      if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012); c.drift = 0; c.boost = 0; c.beta *= 0.3; c.turn = c.aim = 0; }
+      if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012 * (spec.tough ?? 1)); c.drift = 0; c.boost = 0; c.beta *= 0.3; c.turn = c.aim = 0; }
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }

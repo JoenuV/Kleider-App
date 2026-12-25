@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
+import { WasteTrack, STRIKE } from '../src/waste.js';
 import { SkyTrack, TAKE } from '../src/sky.js';
 import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
 import { makeBot } from './bot.js';
@@ -8,7 +9,7 @@ import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
-import { BIOMES, PLACES, ZONE, bay } from '../src/biome.js';
+import { BIOMES, PLACES, WASTE, ZONE, bay } from '../src/biome.js';
 import { forecast } from '../src/weather.js';
 import { Traffic, outcome } from '../src/traffic.js';
 import { Mob, FULL, RUSH, smash } from '../src/rumble.js';
@@ -295,19 +296,19 @@ test('Tankstelle: das Auto des Spielers bremst von selbst, Gegner und Bots nicht
 test('Spin: antippen dreht 360, halten rutscht bei 180 rückwärts, danach steht die Nase wieder vorne', () => {
   for (const spec of CARS) for (const [hold, want] of [[8, 360], [150, 180]]) {
     const t = Track.street(), c = newCar(t, spec, false, 0), run = newRun(false); c.v = 28; let got = 0, last = 0, far = 0, back = 0; const events = [];
-    for (let i = 0; i < 420; i++) { step(c, { steer: 0, drift: false, brake: false, spin: i >= 10 && i < 10 + hold }, 1 / 120); events.push(...score(run, c, 1 / 120)); got ||= c.spun; far = Math.max(far, Math.abs(c.spin)); if (Math.abs(Math.abs(c.spin) - Math.PI) < .3) back++; const jump = Math.abs(Math.sin((head(c) - last) / 2)); assert.ok(!i || jump < .06, spec.id + ' springt ' + jump); last = head(c); assert.ok(!c.hit); }
+    for (let i = 0; i < 540; i++) { step(c, { steer: 0, drift: false, brake: false, spin: i >= 10 && i < 10 + hold }, 1 / 120); events.push(...score(run, c, 1 / 120)); got ||= c.spun; far = Math.max(far, Math.abs(c.spin)); if (Math.abs(Math.abs(c.spin) - Math.PI) < .3) back++; const jump = Math.abs(Math.sin((head(c) - last) / 2)); assert.ok(!i || jump < .06, spec.id + ' springt ' + jump); last = head(c); assert.ok(!c.hit); }
     if (spec.tow) { assert.equal(far, 0, 'Sattelzug dreht'); continue; }
     assert.equal(got, want, spec.id); assert.equal(c.spin, 0); assert.ok(events.includes('spin')); assert.equal(run.spun, want); assert.ok(want === 180 ? back > 60 : back < 30, spec.id + ' ' + back); assert.ok(run.score + run.chain + (run.banked ?? 0) > 100, spec.id + ' keine Punkte');
   }
 });
 
 test('Spin durch abruptes Lenken: von Anschlag zu Anschlag ohne Drift, sonst nie', () => {
-  const run = (spec, inp, s = 1.2) => { const t = Track.street(), c = newCar(t, spec, false, 0); c.v = 28; let far = 0, end = 0; for (let i = 0; i < s * 120; i++) { step(c, { steer: 0, drift: false, brake: false, thumb: true, ...inp(i / 120) }, 1 / 120); far = Math.max(far, Math.abs(c.spin)); end ||= c.spun; } return { far, end, spin: c.spin, d: c.d }; };
+  const run = (spec, inp, s = 2.4) => { const t = Track.street(), c = newCar(t, spec, false, 0); c.v = 28; let far = 0, end = 0; for (let i = 0; i < s * 120; i++) { step(c, { steer: 0, drift: false, brake: false, thumb: true, ...inp(i / 120) }, 1 / 120); far = Math.max(far, Math.abs(c.spin)); end ||= c.spun; } return { far, end, spin: c.spin, d: c.d }; };
   const rip = (gap, hold, g = 1) => (t) => ({ steer: t < .15 ? -g : t < .15 + gap ? 0 : t < .15 + gap + hold ? g : 0 });
   for (const spec of CARS) {
     const quick = run(spec, rip(.08, .1)); if (spec.tow) { assert.equal(quick.far, 0); continue; }
     assert.equal(quick.end, 360, spec.id); assert.equal(run(spec, rip(.08, .1, -1)).end, 360, spec.id + ' links'); assert.ok(Math.abs(quick.d) < 3.2);
-    const held = run(spec, rip(.08, 9), 1); assert.ok(Math.abs(Math.abs(held.spin) - Math.PI) < .3, spec.id + ' ' + held.spin);
+    const held = run(spec, rip(.08, 9), 1.4); assert.ok(Math.abs(Math.abs(held.spin) - Math.PI) < .3, spec.id + ' ' + held.spin);
     assert.equal(run(spec, rip(.35, .3)).far, 0, 'langsam'); assert.equal(run(spec, (t) => ({ steer: Math.sin(t * 7) })).far, 0, 'weiches Hin und Her');
     assert.equal(run(spec, (t) => ({ ...rip(.08, .3)(t), drift: true })).far, 0, 'im Drift'); assert.equal(run(spec, (t) => ({ ...rip(.08, .3)(t), thumb: false })).far, 0, 'Tasten und Bots');
     const late = run(spec, (t) => ({ ...rip(.05, .6)(t), drift: t > .32 })); assert.equal(late.end, 0, 'Schwung in die Kurve'); assert.equal(late.spin, 0); assert.ok(late.far < 1.2, spec.id + ' ' + late.far);
@@ -329,4 +330,34 @@ test('Skyway: 500 m Strasse, dann Flug ohne Mauern, Heimweg landet in der Stadt'
   const T = new SkyTrack(5); T.ensure(900); T.goHome(900, 300); for (let s = 0; s < 1300; s += 10) assert.equal(T.lift(s), 0);
   for (let k = 0; k < 60; k++) { const q = T.ring(k); assert.ok(Math.abs(q.d) < 8.5 && Math.abs(q.h) < 5.6); }
   assert.ok(!PLACES.includes('himmel'));
+});
+
+test('Spin schleudert: gut anderthalb Sekunden, das Auto rutscht zur Seite und das Heck schwingt nach', () => {
+  for (const spec of CARS) for (const g of [-1, 1]) for (const v of [16, 30]) {
+    if (spec.tow) continue; const t = Track.street(), c = newCar(t, spec, false, 0); c.v = v; let from = 0, to = 0, lo = 0, hi = 0, sway = 0, last = 0, hit = 0;
+    for (let i = 0; i < 360; i++) { const T = i / 120; step(c, { steer: T < .15 ? -g : T < .23 ? 0 : T < .33 ? g : 0, thumb: true }, 1 / 120); if (c.spin) { from ||= T; lo = Math.min(lo, c.d); hi = Math.max(hi, c.d); } else if (from) { to ||= T; sway = Math.max(sway, Math.abs(c.beta)); } hit += !!c.hit; if (i) assert.ok(Math.abs(Math.sin((head(c) - last) / 2)) < .06); last = head(c); }
+    const id = `${spec.id} ${v}`; assert.ok(to - from > 1.4 && to - from < 2, id + ' dauert ' + (to - from)); assert.ok(hi - lo > (v > 20 ? 1.2 : .6), id + ' schleudert nur ' + (hi - lo)); assert.ok(sway > .15, id + ' schwingt nicht nach ' + sway); assert.equal(hit, 0, id);
+  }
+});
+
+test('Special der Endzeit-Autos: Einschlag über gerader Strasse, dann fünf Zonen Ödland, Heimweg in die Stadt', () => {
+  const Z = Object.keys(WASTE), rams = CARS.filter((c) => c.ram); assert.deepEqual(rams.map((c) => c.id), ['mad', 'demon']); assert.equal(CARS.at(-1).id, 'demon', 'neue Autos hinten anfügen, die Auswahl ist als Nummer gespeichert');
+  for (const k of Z) assert.ok(!PLACES.includes(k), k + ' wählbar');
+  for (const seed of [3, 44, 901]) for (const spec of rams) {
+    const T = new WasteTrack(seed), c = newCar(T, spec, false, -2), bot = makeBot(1), seen = []; assert.ok(STRIKE < 200); T.ensure(7000); for (let s = 0; s < 600; s += 10) { assert.equal(T.biome(s), 'reis'); assert.ok(Math.abs(T.at(s).k) < .006, 'am Anfang fast gerade'); }
+    for (let z = 1; z < 11; z++) { const b = T.biome(z * 600 + 5); assert.ok(Z.includes(b), b); assert.notEqual(b, seen.at(-1)); seen.push(b); } assert.equal(new Set(seen.slice(0, 5)).size, 5); assert.equal(new Set(seen.slice(5)).size, 5);
+    const z = (seen.indexOf('sturm') + 1) * 600; assert.equal(T.storm(z + 300), 1); assert.equal(T.storm(z - 50), 0); assert.equal(T.storm(z + 650), 0); let last = 0; for (let s = z - 60; s < z + 660; s++) { const q = T.storm(s); assert.ok(Math.abs(q - last) < .03); last = q; }
+    let home = false; for (let i = 0; i < 120 * 200; i++) { T.ensure(c.s + 900); step(c, bot(c), 1 / 120); if (!home && c.s > 3700) { home = true; T.goHome(4140); } if (c.s > 4200) break; } assert.ok(c.s > 4200, spec.id + ' bleibt stehen ' + c.s); assert.ok(c.harm < .9, spec.id + ' Schaden ' + c.harm);
+    assert.equal(T.biome(T.home), 'stadt'); assert.equal(T.storm(T.home), 0);
+  }
+});
+
+test('Druckwelle: Autos in der Nähe fliegen vom Einschlag weg und explodieren, zählen aber nicht', () => {
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, T = new WasteTrack(5), c = newCar(T, CARS.at(-1), false), M = new Mob(T, CARS.filter((q) => !q.tow), true, rnd); T.ensure(600); M.full = 10; M.start(c.s); assert.equal(M.cars.length, 10);
+  const l = M.cars.filter((q) => Math.abs(q.s - c.s) <= 150), z0 = l.map((q) => q.z); M.blast(c, T.at(0).x, -5000, 150); assert.ok(l.length > 2 && l.every((q) => q.fly)); let booms = 0; for (let i = 0; i < 240; i++) for (const e of M.step(c, 1 / 120, false, false)) { booms += e.type === 'boom'; assert.notEqual(e.type === 'hit' && !e.chain, true); } assert.ok(booms >= l.length); assert.ok(l.every((q, i) => q.z > z0[i]));
+});
+
+test('Gegenverkehr hat alles, was zum Zeichnen nötig ist (sonst wird er unsichtbar)', () => {
+  const T = new Track(3), c = newCar(T, CARS[0], false), F = new Traffic(T, 'high', rng(5)); c.v = 25; let n = 0;
+  for (let i = 0; i < 120 * 30; i++) { T.ensure(c.s + 600); step(c, makeBot(1)(c), 1 / 120); F.step(c, 1 / 120, () => [CARS[1], 1]); for (const q of F.cars) { n++; for (const k of ['x', 'y', 'z', 's', 'd', 'v', 'phi', 'beta', 'steer', 'drift', 'alt']) assert.ok(Number.isFinite(q[k]), k + ' fehlt'); assert.ok(q.spec.box); } } assert.ok(n > 0);
 });

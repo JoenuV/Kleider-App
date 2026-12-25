@@ -8,7 +8,8 @@ import { buildMiata } from './miata.js';
 import { buildKei, buildTruck } from './truck.js';
 import { buildMad } from './mad.js';
 import { buildDelo } from './delo.js';
-const BUILD = { hachi: buildHachi, kaze: buildKaze, oni: buildOni, yuki: buildYuki, king: buildKing, miata: buildMiata, kei: buildKei, truck: buildTruck, mad: buildMad, delo: buildDelo };
+import { buildDemon } from './demon.js';
+const BUILD = { hachi: buildHachi, kaze: buildKaze, oni: buildOni, yuki: buildYuki, king: buildKing, miata: buildMiata, kei: buildKei, truck: buildTruck, mad: buildMad, delo: buildDelo, demon: buildDemon };
 // Farben von Scheinwerfern und Nebellampen; Lampen als Bild tragen userData.head
 const HEAD = new Set([0xfff3b0, 0xfff0a8, 0xfffbe4, 0xffe98a, 0xf0cf4a, 0xd9b23a, 0xffffff]);
 // lights(k): 1 = Licht an, 0 = aus (Scheinwerfer dunkles Glas, Rückleuchten dunkelrot)

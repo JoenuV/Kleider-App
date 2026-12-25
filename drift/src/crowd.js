@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carMat, wreckMat } from './shader.js';
+import { carMat, wreckMat, rustMat } from './shader.js';
 import { INK } from './carparts.js';
 // Viele Autos auf einmal: jedes Modell wird zu wenigen Netzen verschmolzen und dann geteilt
 const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), line = new THREE.LineBasicMaterial({ color: INK }), plain = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), coal = new THREE.MeshBasicMaterial({ color: 0x0b0c12, side: THREE.DoubleSide });
-let paint, burnt;
+let paint, burnt, rusty;
 function bake(m) {
-  paint ??= carMat(); burnt ??= wreckMat(); m.lights(1); m.brake(false); m.pop?.(0); m.root.updateMatrixWorld(true); const inv = m.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sets = { car: [], ink: [], line: [], plain: [] }, tex = new Map();
+  paint ??= carMat(); burnt ??= wreckMat(); rusty ??= rustMat(); m.lights(1); m.brake(false); m.pop?.(0); m.root.updateMatrixWorld(true); const inv = m.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sets = { car: [], ink: [], line: [], plain: [] }, tex = new Map();
   const walk = (o) => { if (!o.visible && o !== m.root) return; if (o.geometry) {
     const mat = o.material, g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); const keep = (...n) => { for (const k of Object.keys(g.attributes)) if (!n.includes(k)) g.deleteAttribute(k); return g; };
     if (o.isLineSegments) sets.line.push(keep('position')); else if (mat.isShaderMaterial) sets.car.push(keep('position', 'normal', 'color')); else if (mat.map) { if (!tex.has(mat)) tex.set(mat, []); tex.get(mat).push(keep('position', 'uv')); } else if (mat.side === THREE.BackSide) sets.ink.push(keep('position'));
@@ -17,7 +17,7 @@ function bake(m) {
 const MID = .62, e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), A = new THREE.Matrix4();
 export class Crowd {
   // models: fertige Automodelle in der Reihenfolge der Arten von Mob
-  constructor(scene, models) { this.scene = scene; this.models = models; this.kinds = []; this.pool = models.map(() => []); this.used = new Map(); this.lamps = new Lamps(scene); }
+  constructor(scene, models) { this.scene = scene; this.models = models; this.kinds = []; this.pool = models.map(() => []); this.used = new Map(); this.rust = false; this.lamps = new Lamps(scene); }
   parts(k) { return (this.kinds[k] ??= bake(this.models[k])); }
   warm() { this.models.forEach((_, k) => this.parts(k)); }
   take(k) { const p = this.pool[k].pop(); if (p) return p; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.parts = this.parts(k).map(({ g: geo, mat, k: kind }) => { const m = new THREE.Mesh(geo, mat), o = kind === 'line' ? new THREE.LineSegments(geo, mat) : m; o.matrixAutoUpdate = false; o.kind = kind; o.own = mat; g.add(o); return o; }); this.scene.add(g); return g; }
@@ -26,7 +26,7 @@ export class Crowd {
     const seen = new Set(), glow = [];
     for (const c of cars) {
       let u = this.used.get(c.id); if (!u) { u = { g: this.take(c.kind), k: c.kind, black: null }; u.g.visible = true; this.used.set(c.id, u); } seen.add(c.id); const black = !!c.boom, near = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2 < 5200;
-      if (u.black !== black || u.near !== near) { u.black = black; u.near = near; for (const o of u.g.parts) { o.material = !black ? o.own : o.kind === 'car' ? burnt : o.kind === 'flat' ? coal : o.own; o.visible = near || (o.kind !== 'ink' && o.kind !== 'line'); } } // Konturen nur in der Nähe
+      if (u.black !== black || u.near !== near || u.rust !== this.rust) { u.rust = this.rust; u.black = black; u.near = near; for (const o of u.g.parts) { o.material = !black ? (this.rust && o.kind === 'car' ? rusty : o.own) : o.kind === 'car' ? burnt : o.kind === 'flat' ? coal : o.own; o.visible = near || (o.kind !== 'ink' && o.kind !== 'line'); } } // Konturen nur in der Nähe
       const g = c.fly ? 0 : (track.at(c.s + 2).y - c.y) / 2 * (c.back ? -1 : 1); e.set(c.rx + Math.atan(g), -c.phi, c.rz, 'YXZ'); q.setFromEuler(e); u.g.matrix.compose(v.set(c.x, c.y + c.h + MID, c.z), q, one).multiply(A.makeTranslation(0, -MID, 0)); u.g.matrixWorldNeedsUpdate = true;
       if (!c.boom) { const L = c.spec.box[0], W = c.spec.box[1] * .68; for (const x of [-W, W]) glow.push([v.set(x, c.back ? .72 : .78, c.back ? -L - .1 : L + .1).applyMatrix4(u.g.matrix).toArray(), c.back]); }
     }

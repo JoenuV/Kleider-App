@@ -3,10 +3,10 @@ import * as THREE from 'three';
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
-  uFog: { value: new THREE.Color(0x0c1630) },
+  uFog: { value: new THREE.Color(0x0c1630) }, uHaze: { value: 1 }, // uHaze: Dichte des Nebels, im Sandsturm höher
 };
 const common = `
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
@@ -20,7 +20,7 @@ vec3 lit(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  if(uBlaze>.01)c+=(c*2.4+.05)*vec3(1.,.5,.14)*band(min(1.25,uBlaze*exp(-dot(L,L)/48.)));
  return c+vec3(.62,.05,.06)*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
-vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*mix(.0058,.0082,uWet),1.6)));}
+vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*mix(.0058,.0082,uWet)*uHaze,1.6)));}
 `;
 const vs = `attribute vec3 color; varying vec3 vP,vC,vN; varying vec2 vU;
 void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
@@ -47,7 +47,19 @@ export const roadMat = () => mat(`
  if(vC.r>1.5){ // Kirschblüten auf der Strasse, am Rand dichter
   float D=distance(vP,uCam),dn=mix(.08,.75,smoothstep(2.,5.9,abs(d)))*(.35+.9*vn(vec2(d*.7,s*.22))); vec2 g=vec2(d,s)*4.6,id=floor(g),f=fract(g)-.5-(vec2(h1(id+7.),h1(id+3.))-.5)*.5; float a=h1(id)*6.3;
   f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); float k=step(h1(id+1.),dn)*smoothstep(.3,.22,length(f*vec2(1.,1.7))); c=mix(c,vec3(.8,.5,.64)*(.75+.4*h1(id+5.)),mix(k,dn*.32,smoothstep(14.,40.,D)));}
+ if(vC.r<.99){ // Ödland: Risse, vom Rand her verwehter Sand
+  float k=1.-vC.r,cr=abs(vn(vec2(d*1.1,s*.35))*2.-1.),sm=smoothstep(.34,.72,vn(vec2(d*.32+s*.05,s*.11))*.62+smoothstep(1.5,5.8,abs(d))*.62),rp=.86+.14*step(.5,fract(s*1.3+vn(vec2(d,s)*.7)*2.));
+  c=mix(c,c*vec3(1.35,1.05,.82),k); c*=1.-.6*k*smoothstep(.07,.03,cr); c=mix(c,vec3(.36,.215,.115)*rp,sm*k*.94);}
  gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+// Wüstensand mit Windrippen; Sonnenseite und Schatten nach der Neigung
+export const sandMat = () => mat(`
+ vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N; if(N.y<0.)N=-N; float m=vn(vP.xz*.09),D=distance(vP,uCam),w=vn(vP.xz*.3)*5.,rp=step(.55,fract(dot(vP.xz,vec2(.42,.9))*.55+w*.22)),n=vn(vP.xz*2.3);
+ vec3 c=mix(vec3(.33,.185,.1),vec3(.43,.255,.135),m)*vC; c*=mix(1.,.84,rp*smoothstep(70.,20.,D)); c*=mix(.74,1.12,step(.86,dot(N,normalize(vec3(-.3,.93,.2))))); c*=1.-.3*step(.83,n)*smoothstep(40.,10.,D);
+ gl_FragColor=vec4(fog(lit(c,vP,n)*.72+c*.34,vP),1.);`);
+// Rostige Autos im Ödland: die Farbe des Modells schimmert nur noch durch
+export const rustMat = () => new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'attribute vec3 color;varying vec3 vP,vC,vN,vL;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vL=position;vC=color;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `precision highp float;${common} varying vec3 vC,vN,vL;void main(){vec3 N=normalize(vN);float l=dot(N,normalize(vec3(-.45,.8,.3))),b=.46+.26*step(-.1,l)+.3*step(.45,l),g=dot(vC,vec3(.3,.59,.11)),n=vn(vL.zy*vec2(2.1,3.4)+vL.x*2.),m=vn(vL.zy*8.+vL.x*5.);
+  vec3 c=mix(vec3(g),vC,.45)*.62; c=mix(c,mix(vec3(.45,.21,.1),vec3(.29,.13,.08),step(.5,m)),step(.4,n+m*.18-vL.y*.12)*step(.07,g)); gl_FragColor=vec4(fog(c*b*1.1,vP),1.);}` });
 // Reisfeld: Wasser spiegelt Himmel und Mond, dazwischen Dämme; uv = quer, Strecke in Metern
 export const riceMat = () => mat(`
  float a=abs(vU.x)-7.4,s=vU.y; vec3 V=vP-uCam; float D=length(V),fr=pow(1.-abs(V.y)/D,2.5),n=vn(vec2(vU.x*1.3,s*1.3+uT*.5)),m=vn(vec2(vU.x*.35+uT*.12,s*.35));
@@ -67,6 +79,12 @@ export const fenceMat = () => mat(`
 export const cityMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5);
  gl_FragColor=vec4(mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l)),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+// Zerstörte Stadt: dieselben Fassaden, aber russig, die meisten Fenster schwarz, in einzelnen brennt es
+export const ruinMat = (map) => mat(`
+ vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)),w=smoothstep(.5,.62,l),y=vU.y*80.; vec2 q=vec2(floor(vU.x*48.),floor(y/3.2)); float h=h1(q+floor(vC.g*97.)*3.1),n=vn(vec2(vP.x+vP.z,y)*.35),m=vn(vec2(vP.x-vP.z,y)*1.7);
+ vec3 c=mix(vec3(dot(t.rgb,vec3(.33))),t.rgb,.35)*vC*1.25; c*=mix(1.,.45,smoothstep(.45,.75,n+m*.2)); c=mix(c,vec3(.36,.2,.12),.35*step(.62,m)); vec3 o=lit(mix(c,vec3(.035,.022,.03),w),vP,m);
+ float g=step(.86,h)*w; vec3 f=mix(vec3(1.,.36,.06),vec3(1.,.72,.22),step(.5,vn(vec2(vU.x*300.,y*1.3-uT*2.5))))*(.8+.2*sin(uT*9.+h*40.));
+ gl_FragColor=vec4(mix(fog(o,vP),mix(f,fog(f,vP),.5),g),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
 export const wallMat = () => mat(`
  float s=vU.y,h=vU.x; float n=vn(vec2(s*.5,h*7.)); vec3 c=mix(vec3(.17,.19,.23),vec3(.27,.29,.33),smoothstep(.2,2.6,h));
  c*=mix(1.,.6,smoothstep(.66,.74,n)); c*=mix(1.,.72,smoothstep(.6,.7,vn(vec2(s*3.,h*.6)))*step(1.2,h));

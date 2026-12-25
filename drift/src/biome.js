@@ -11,6 +11,15 @@ export const BIOMES = {
   vorort: { name: 'Suburbs', tip: 'Only quiet streets with houses.', w: 0, r1: .05, r2: .05, l1: -.05, l2: -.05, g: .3, hard: true, fog: [.055, .09, .2], sky: [1, 1, 1.04] },
   stadt: { name: 'City', tip: 'Only the city.', w: 0, r1: .1, r2: .1, l1: -.1, l2: -.1, g: .3, hard: true, fog: [.05, .085, .19], sky: [1, 1, 1] },
 };
+// Ödland, nur im Special der Endzeit-Autos (src/waste.js), darum nicht in BIOMES und nicht wählbar
+export const WASTE = {
+  ruine: { name: 'Dead city', w: 0, r1: 0, r2: 0, l1: 0, l2: 0, g: .2, hard: true, fog: [.5, .24, .13], sky: [1, .92, .9] },
+  wueste: { name: 'Dune sea', w: 0, r1: .9, r2: 4.5, l1: .6, l2: 3.6, g: .3, fog: [.78, .43, .2], sky: [1.05, 1.02, 1] },
+  sturm: { name: 'Sandstorm', w: 0, r1: .1, r2: .3, l1: .1, l2: .3, g: .2, hard: true, fog: [.6, .35, .17], sky: [.9, .85, .8] },
+  schlucht: { name: 'Red canyon', w: 0, r1: .1, r2: .2, l1: .1, l2: .2, g: .4, hard: true, fog: [.62, .28, .15], sky: [1, .9, .86] },
+  oel: { name: 'Oil fields', w: 0, r1: 0, r2: 0, l1: 0, l2: 0, g: .2, hard: true, fog: [.4, .19, .12], sky: [.82, .7, .7] },
+};
+export const LAND = { ...BIOMES, ...WASTE }, HEAT = { fog: [.52, .26, .14], sky: [1, .95, .92] }; // HEAT: Reisfelder nach der Druckwelle
 export const PLACES = ['zufall', ...Object.keys(BIOMES)];
 // Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. ohne: im Rennen kommt die Stadt erst am Schluss
 export function zones(seed, place = 'berg', ohne = []) {
@@ -27,9 +36,9 @@ export const BAY = 9.4, bay = (u) => BAY * Math.max(0, Math.min(1, (u - 4) / 14,
 export function hill(seed, k) { const pick = (n) => { let v = rng((seed ^ 0x4111) + n * 7919)(); for (const [s, p] of BAG) if ((v -= p) < 0) return s; return null; }, me = pick(k); return k < 2 || me === pick(k - 1) ? null : me; }
 // Querschnitt bei Meter s; at(s) liefert die Landschaft, city den Beginn der Stadt am Schluss
 export function profile(at, s, city = Infinity, scene) {
-  const me = at(s), P = BIOMES[me], lo = Math.floor(s / ZONE) * ZONE, hi = lo + ZONE, o = { ...P };
+  const me = at(s), P = LAND[me], lo = Math.floor(s / ZONE) * ZONE, hi = lo + ZONE, o = { ...P };
   if (P.hard) return o;
   const S = HILL[scene]; if (S) { const d = s - Math.floor(s / SCENE) * SCENE; for (const e in S) { const u = Math.min(1, Math.min(d, SCENE - d) / (e[1] === '2' ? 24 : 14)); o[e] += (S[e] - o[e]) * u * u * (3 - 2 * u); } }
-  for (const [n, d] of [[at(lo - 1), s - lo], ...(hi < city ? [[at(hi), hi - s]] : []), ['stadt', city - s]]) { if (n === me || s < 0) continue; const Q = BIOMES[n], len = Q.hard ? 90 : 45, u = Math.max(0, 1 - d / len), k = u * u * (3 - 2 * u) * (Q.hard ? 1 : .5); if (k) for (const e of KEYS) o[e] += (Q[e] - o[e]) * k; }
+  for (const [n, d] of [[at(lo - 1), s - lo], ...(hi < city ? [[at(hi), hi - s]] : []), ['stadt', city - s]]) { if (n === me || s < 0) continue; const Q = LAND[n], len = Q.hard ? 90 : 45, u = Math.max(0, 1 - d / len), k = u * u * (3 - 2 * u) * (Q.hard ? 1 : .5); if (k) for (const e of KEYS) o[e] += (Q[e] - o[e]) * k; }
   return o;
 }

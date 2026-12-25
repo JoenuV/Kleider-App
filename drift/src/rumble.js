@@ -7,7 +7,7 @@ const EDGE = 5.2, RAIL = 1.3; // Leitplanke: wer tiefer fliegt, prallt ab, wer h
 
 export class Mob {
   // kinds: Werte der Automodelle; dense = volle Strasse, sonst entstehen keine eigenen Autos (nur übernommene)
-  constructor(track, kinds, dense = true, rnd = Math.random) { this.track = track; this.kinds = kinds; this.dense = dense; this.rnd = rnd; this.cars = []; this.id = 0; this.bag = []; }
+  constructor(track, kinds, dense = true, rnd = Math.random) { this.track = track; this.kinds = kinds; this.dense = dense; this.rnd = rnd; this.cars = []; this.id = 0; this.bag = []; this.full = FULL; }
   // Reihum aus einem gemischten Beutel, so kommt jedes Modell gleich oft
   kind() { if (!this.bag.length) { this.bag = this.kinds.map((_, i) => i); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } return this.bag.pop(); }
   add(s, lane, kind = this.kind()) {
@@ -17,7 +17,7 @@ export class Mob {
   place(c) { const p = this.track.at(c.s); c.x = p.x + Math.cos(p.a) * c.d; c.z = p.z + Math.sin(p.a) * c.d; c.y = p.y; c.phi = p.a + (c.back ? Math.PI : 0); }
   free(s, lane) { return this.cars.every((c) => c.fly || c.lane !== lane || Math.abs(c.s - s) > SPACE); }
   fill(s, from) { // an einem freien Ort auftauchen
-    for (let i = 0; i < 8 && this.cars.length < FULL; i++) { const at = s + from + this.rnd() * (FAR - from), lane = Math.floor(this.rnd() * 4); if (at + 20 < this.track.length && this.free(at, lane)) this.add(at, lane); }
+    for (let i = 0; i < 8 && this.cars.length < this.full; i++) { const at = s + from + this.rnd() * (FAR - from), lane = Math.floor(this.rnd() * 4); if (at + 20 < this.track.length && this.free(at, lane)) this.add(at, lane); }
   }
   start(s) { for (let i = 0; i < 40; i++) this.fill(s, 45); }
   // Ein Schritt. Gibt Ereignisse zurück: hit (gerammt), boom (explodiert), land (Aufschlag), jeweils { type, car, power, chain }
@@ -34,6 +34,8 @@ export class Mob {
     this.cars = this.cars.filter((c) => c.s > me.s - 32 && c.s < me.s + (more || !this.dense || c.fly ? FAR + 60 : 150) && (hit || c.fly || c.s > me.s + 5) && c.fly < 6 && c.h > -14);
     return ev;
   }
+  // Druckwelle: alle Autos bis r Meter um me fliegen vom Punkt (x, z) weg (zählt nicht als gerammt)
+  blast(me, x, z, r) { for (const c of this.cars) { if (c.fly || Math.abs(c.s - me.s) > r) continue; const dx = c.x - x, dz = c.z - z, l = Math.hypot(dx, dz) || 1; this.launch(c, dx / l * (9 + this.rnd() * 8), dz / l * (9 + this.rnd() * 8), 6 + this.rnd() * 5, this.rnd() < 0.5 ? -1 : 1); c.fuse = 0.1 + this.rnd() * 0.9; } }
   drive(c, me, dt) {
     const g = c.back ? -1 : 1; let gap = 99; for (const o of this.cars) if (o !== c && !o.fly && o.lane === c.lane) { const q = (o.s - c.s) * g; if (q > 0 && q < gap) gap = q; }
     c.v += clamp((gap < 9 ? 6 : gap < 14 ? 10 : c.back ? 15 : 13) - c.v, -9 * dt, 3 * dt); c.s = Math.max(0, c.s + g * c.v * dt); this.place(c);

@@ -14,7 +14,7 @@ export class Traffic {
   // Umschalten während der Fahrt: wer schon entgegenkommt verschwindet bei «off», Unfallwagen bleiben stehen
   set(level, s) { if (level === this.level) return; this.level = level; if (!LEVELS[level]) this.cars = this.cars.filter((c) => c.crashed); this.next = s + this.draw('first'); }
   spawn(s, spec, model = 0) {
-    const c = { track: this.track, spec, model, wet: 0, s: s + AHEAD, d: SIDE, v: 17, x: 0, y: 0, z: 0, phi: 0, beta: 0, steer: 0, drift: 0, boost: 0, braking: false, harm: 0, crashed: 0, skew: 0 };
+    const c = { track: this.track, spec, model, wet: 0, s: s + AHEAD, d: SIDE, v: 17, x: 0, y: 0, z: 0, phi: 0, beta: 0, steer: 0, drift: 0, boost: 0, alt: 0, braking: false, harm: 0, crashed: 0, skew: 0 };
     this.place(c); this.cars.push(c); return c;
   }
   place(c) { const p = this.track.at(c.s); c.x = p.x + Math.cos(p.a) * c.d; c.z = p.z + Math.sin(p.a) * c.d; c.y = p.y; c.phi = p.a + Math.PI + c.skew; }
