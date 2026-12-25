@@ -29,7 +29,7 @@ export const MAD = CARS.findIndex((c) => c.id === 'mad');
 const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS.find((c) => c.id === 'kei');
 export const FLEET = [TRUCK, KEI, TRUCK, KEI];
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ramp = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 // phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
@@ -37,7 +37,7 @@ export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, da
 export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
   const p = track.at(s);
   return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, flipT: 0, held: 9, manji: 0, flick: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
+    drift: 0, driftT: 0, flipT: 0, held: 9, manji: 0, flick: 0, glide: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0 });
 }
 // Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
 export function hitch(c) {
@@ -73,11 +73,11 @@ export function step(c, input, dt) {
   }
   if (c.drift) {
     c.driftT += dt;
-    c.flipT = c.steer * c.drift < -0.55 ? c.flipT + dt : 0;
+    c.flipT = c.steer * c.drift < -0.85 ? c.flipT + dt : 0; // nur voller Gegeneinschlag dreht um, leichter hält den geraden Drift
     // Hin und her: wer den Lenker schnell von einer Seite auf die andere reisst, wirft das Heck sofort herum (flick).
-    // Langsames Gegenlenken macht wie bisher nur den Bogen weiter und dreht erst nach einer Weile um
+    // Langsames Gegenlenken führt in den geraden Drift, erst voller Einschlag dreht nach einer Weile um
     c.held = c.steer * c.drift > 0.4 ? 0 : c.held + dt; c.manji = Math.max(0, c.manji - dt);
-    const flick = input.drift && c.steer * c.drift < -0.5 && c.held < 0.3 && c.beta * c.drift > spec.angle * 0.45;
+    const flick = input.drift && c.steer * c.drift < -0.8 && c.held < 0.3 && c.beta * c.drift > spec.angle * 0.45;
     if (flick || (input.drift && c.flipT > 0.28)) { c.drift = -c.drift; c.flipT = 0; if (flick) { c.flick = 1; c.manji = MANJI; c.held = 0; } }
     if (c.v < 8) c.drift = 0;
     else if (!input.drift) {
@@ -86,17 +86,21 @@ export function step(c, input, dt) {
     }
   }
   const into = c.steer * c.drift; // 1 = eindrehen, -1 = gegenlenken
-  const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * into) * (1 + 0.12 * c.wet) : c.steer * 0.07;
+  // Gerader Drift (glide 0..1): leicht gegenlenken, oder auf gerader Strasse einfach den Lenker loslassen. Das Auto bleibt quer und rutscht geradeaus
+  const even = 1 - ramp(0.002, 0.008, Math.max(Math.abs(c.k), Math.abs(track.at(c.s + c.v * 0.5).k)));
+  c.glide = ease(c.glide, c.drift && c.driftT > 0.15 ? Math.max(ramp(0.15, 0.35, -into), even * (1 - ramp(0.1, 0.3, into))) : 0, 9, dt);
+  const want = c.drift ? c.drift * spec.angle * (1 + 0.38 * Math.max(into, -0.1 - 0.9 * (1 - c.glide))) * (1 + 0.12 * c.wet) : c.steer * 0.07;
   c.beta = ease(c.beta, want, c.drift ? (c.manji > 0 ? 7.5 : 5.5) : 5.5 - 1.5 * c.wet, dt);
 
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
   // Beim Hin und Her (sway 0..1) schwingt nur die Karosserie, der Weg folgt der Strasse und pendelt leicht mit dem Lenker
-  const sway = c.drift ? Math.min(1, c.manji / 0.45) : 0, wide = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) : c.steer * spec.grip;
+  const sway = c.drift ? Math.min(1, c.manji / 0.45) : 0, wide = c.drift ? c.drift * spec.slide * (0.52 + 0.48 * into) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip;
   const lat = wide + (c.steer * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
-  c.phi += (rate + c.k * c.v * (0.36 + 0.64 * sway)) * dt;
+  c.phi += (rate + c.k * c.v * (0.36 + Math.max(0.64 * sway, 0.34 * c.glide))) * dt;
   if (sway) { const q = track.at(c.s), d = clamp(-c.d * 0.06, -0.2, 0.2); c.phi += (q.a + d - c.phi) * Math.min(1, 1.8 * sway * dt); }
+  else if (c.drift && c.glide > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.03, -0.1, 0.1); c.phi += (q.a + d - c.phi) * Math.min(1, c.glide * (0.6 + 4.9 * even) * dt); }
 
   // Längsdynamik
   c.boost = Math.max(0, c.boost - dt);
@@ -177,7 +181,7 @@ export function score(run, c, dt) {
     if (m > run.mult) ev.push('mult');
     run.mult = m;
     const near = c.gap < 0.9 ? 1.5 : 1;
-    run.chain += c.v * Math.abs(c.beta) * 9 * near * (1 + 0.25 * run.wet) * dt;
+    run.chain += c.v * Math.abs(c.beta) * (9 - 3.5 * c.glide) * near * (1 + 0.25 * run.wet) * dt;
   } else if (run.chain && (run.chainT -= dt) <= 0) {
     const pts = Math.round(run.chain * run.mult);
     run.score += pts; run.bestChain = Math.max(run.bestChain, pts);

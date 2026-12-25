@@ -1,29 +1,79 @@
 import * as THREE from 'three';
 import { lerp } from './carparts.js';
 // Rauch, Funken, Reifenspuren, Rücklichtbahnen, Regen
+// Jedes Teilchen ist eine kleine Bildfläche zur Kamera (keine Punkte: die kappt das iPhone bei 511 Pixeln, grosse Feuerbälle blieben klein).
+// spark: 0..0.5 Rauch (je höher, desto dunkler), 1 Funke, 2 Feuer, 3 Trümmer, 4 Lichtschein, 5 Druckwelle. Schein und Welle hellen nur auf (Alpha 0)
 export class Puffs {
   constructor(scene, n = 170) {
     this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 }));
-    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uS: { value: 500 } },
-      vertexShader: 'attribute vec4 a;varying vec4 v;uniform float uS;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=a.x>0.?a.x*uS/-p.z:0.;}',
-      fragmentShader: `varying vec4 v;void main(){vec2 p=gl_PointCoord-.5;float a=atan(p.y,p.x)+v.z,r=length(p);
-        if(v.w>.5&&v.w<1.5){if(r>.5*(1.-smoothstep(.0,.5,abs(p.y))*.3))discard;gl_FragColor=vec4(1.,.8,.35,v.y);return;}
-        if(v.w>2.5){float k=v.z+v.y*9.;p=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);if(max(abs(p.x)*1.5,abs(p.y))>.34)discard;gl_FragColor=vec4(vec3(.05,.055,.08),1.);return;} // Trümmer
-        if(v.w>1.5){ // Feuer: gezackt, innen weissgelb, aussen dunkelrot, wird mit dem Alter röter und kleiner
-          p.y-=.08;a=atan(p.y,p.x)+v.z;r=length(p*vec2(1.12,p.y<0.?.82:1.15));float j=.27+.12*abs(sin(a*2.5+v.y*5.))+.05*abs(sin(a*5.5-v.y*9.));j*=smoothstep(0.,.3,v.y);if(r>j)discard;float q=r/j+(1.-v.y)*.55;
-          gl_FragColor=vec4(q<.5?vec3(1.,.97,.8):q<.82?vec3(1.,.72,.2):q<1.2?vec3(.96,.35,.1):vec3(.5,.07,.08),1.);return;}
-        float e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
-        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c,v.y);}` });
-    const p = new THREE.Points(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
+    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
+    this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('p', this.P); g.setAttribute('a', this.A);
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 } },
+      vertexShader: `attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
+        gl_Position=projectionMatrix*c;float b=a.w>3.5?a.x*.6+1.:a.w>1.5&&a.w<2.5?a.x*.35:0.;if(b>0.){vec4 k=projectionMatrix*vec4(c.xy,min(c.z+b,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;} // Feuer und Schein etwas nach vorn, sonst schneidet die Strasse sie gerade ab
+        gl_Position.xy+=position.xy*a.x*1.6*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);}`,
+      fragmentShader: `varying vec4 v;varying vec2 q;
+        float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+        float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        void main(){vec2 p=q;float r=length(p),t=v.y;
+        if(v.w>4.5){float d=abs(r*2.-.84);gl_FragColor=vec4(vec3(1.,.72,.42)*smoothstep(.13,0.,d)*t*t*.55,0.);return;}
+        if(v.w>3.5){float g=pow(max(0.,1.-r*2.),2.2);gl_FragColor=vec4(mix(vec3(1.,.36,.07),vec3(1.,.86,.56),t*t)*g*t*.95,0.);return;}
+        if(v.w>2.5){float k=v.z+t*9.;p=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);if(max(abs(p.x)*1.5,abs(p.y))>.34)discard;gl_FragColor=vec4(mix(vec3(.05,.055,.08),vec3(1.,.4,.08),step(.2,p.x+p.y)*t),1.);return;}
+        if(v.w>1.5){ // Feuer: züngelt nach oben, reisst mit dem Alter auf; Glut in Stufen von Weiss bis Russ
+          float s=v.z*7.,a=1.-t,up=max(0.,-p.y);p.y-=.05;p.x*=1.+up*1.3;p.y*=p.y<0.?.86:1.25;
+          float f=.8+.32*min(v.x,4.5); // grosse Bälle bekommen mehr Einzelheiten
+          vec2 w=q*f+vec2(vn(q*5.*f+s+a*3.),vn(q*5.*f-s+a*2.))*.22; // verwirbelt
+          float n=abs(vn(w*vec2(8.,5.)+vec2(s,s*1.7+a*7.*f))*2.-1.)*.5+abs(vn(w*vec2(17.,11.)+vec2(9.-s,s+a*13.*f))*2.-1.)*.32+vn(w*vec2(36.,24.)+vec2(s,a*22.*f))*.22;
+          float e=1.-length(p)*2.2-(n-.2)*(.95+1.05*a)-(1.-smoothstep(0.,.4,t))*.45;if(e<0.)discard;float k=e*(.7+1.15*t);
+          vec3 c=k>.72?vec3(1.,.98,.84):k>.47?vec3(1.,.86,.34):k>.27?vec3(1.,.6,.11):k>.13?vec3(.98,.33,.05):k>.045?vec3(.74,.13,.05):vec3(.34,.05,.05);gl_FragColor=vec4(c,1.);return;}
+        if(v.w>.5){if(r>.5*(1.-smoothstep(.0,.5,abs(p.y))*.3))discard;gl_FragColor=vec4(mix(vec3(1.,.36,.08),vec3(1.,.9,.6),t)*t,t);return;}
+        float a=atan(p.y,p.x)+v.z,e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
+        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c*t,t);}` });
+    const p = new THREE.Mesh(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
   }
   clear() { for (const p of this.d) p.life = 0; }
-  emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, rot: Math.random() * 6 }, o); p.life = p.max; }
+  // wait: erst nach so vielen Sekunden sichtbar, drag: Luftwiderstand (schnell auseinander, dann langsam)
+  emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, wait: 0, drag: 0, rot: Math.random() * 6 }, o); p.life = p.max; }
   update(dt) {
-    const P = this.g.attributes.position, A = this.g.attributes.a;
-    this.d.forEach((p, i) => { if (p.life > 0) { p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark >= 1 ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
+    const { P, A } = this;
+    this.d.forEach((p, i) => { if (p.life > 0 && (p.wait -= dt) <= 0) { p.life -= dt; if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy = p.vy * f + (1 - f) * 1.4; p.vz *= f; p.grow *= f; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark >= 1 ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
     P.needsUpdate = A.needsUpdate = true;
   }
+}
+// Explosion: Blitz und Druckwelle, Feuerball, aufsteigende Feuersäule, danach schwarzer Rauch. k: Grösse, vx/vz: Schwung des Autos, calm: ohne grellen Blitz
+export function fireball(P, x, y, z, { k = 1, vx = 0, vz = 0, calm = false } = {}) {
+  const r = () => Math.random() - .5, R = Math.random, put = (n, f) => { for (let i = 0; i < Math.round(n); i++) f(i); };
+  put(10 * k, () => P.emit(x + r() * 2.4 * k, y + 1 + R() * 1.6 * k, z + r() * 2.4 * k, { size: (1.1 + R()) * k, grow: 1.5, max: 1.3 + R() * .9, wait: .22 + R() * .5, spark: .47, vy: 2.2 + R() * 2.4, vx: vx * .2 + r() * 2.5, vz: vz * .2 + r() * 2.5 }));
+  P.emit(x, y + .8, z, { size: 7 * k, grow: 5 * k, max: 1.15, spark: 4, vy: 1.5, vx: vx * .3, vz: vz * .3 }); if (!calm) P.emit(x, y + .4, z, { size: 13 * k, grow: 16 * k, max: .24, spark: 4, vy: 0, vx: vx * .5, vz: vz * .5 }); P.emit(x, y + .3, z, { size: 1.5 * k, grow: 40 * k, max: .34, spark: 5, vy: 0, vx: vx * .5, vz: vz * .5 });
+  put(8 * k, (i) => P.emit(x + r() * 1.2 * k, y + .3 + R() * .8, z + r() * 1.2 * k, { size: (1.3 + R() * .7) * k, grow: 2.8 * k, max: .75 + R() * .6, wait: i * .035, spark: 2, vy: 4.5 + R() * 5 * k, drag: 1.7, vx: vx * .3 + r() * 2.4, vz: vz * .3 + r() * 2.4 })); // Säule
+  put(15 * k, () => { const a = R() * 6.283, v = (5 + R() * 9) * k; P.emit(x + r(), y + r() * .5, z + r(), { size: (1.2 + R() * 1.2) * k, grow: 7 * k, max: .42 + R() * .5, spark: 2, vy: .6 + R() * 5, drag: 4.2, vx: vx * .5 + Math.cos(a) * v, vz: vz * .5 + Math.sin(a) * v }); }); // Ball
+  put(26 * k, (i) => P.emit(x, y, z, { size: i % 4 ? .06 + R() * .1 : .2 + R() * .26, grow: 0, spark: i % 4 ? 1 : 3, g: 9.8, vy: 3 + R() * 9, max: .9 + R() * .9, vx: vx * .4 + r() * 19, vz: vz * .4 + r() * 19 }));
+}
+// Brennende Trümmer: fliegen im Bogen, ziehen Feuer und Rauch hinter sich her, hüpfen und brennen am Boden aus
+export class Brands {
+  constructor(max = 22) { this.l = []; this.max = max; }
+  clear() { this.l = []; }
+  // ground(x, z): Höhe der Strasse an dieser Stelle
+  add(ground, x, y, z, n, vx = 0, vz = 0, s = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 7; this.l.push({ ground, x, y, z, vx: vx * .4 + Math.cos(a) * v, vy: 5 + Math.random() * 6, vz: vz * .4 + Math.sin(a) * v, t: 1.1 + Math.random() * 1.3, s: s * (.7 + Math.random() * .6), e: 0 }); } if (this.l.length > this.max) this.l.splice(0, this.l.length - this.max); }
+  update(dt, P) {
+    for (const b of this.l) {
+      b.t -= dt; b.vy -= 11 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const y = b.ground(b.x, b.z) + .12; if (b.y < y) { b.y = y; b.vy = b.vy < -2.5 ? -b.vy * .34 : 0; b.vx *= .55; b.vz *= .55; }
+      if ((b.e -= dt) > 0) continue; b.e = .038; const f = Math.min(1, b.t * 1.6); P.emit(b.x, b.y + .12, b.z, { size: (.42 + Math.random() * .3) * b.s * f, grow: -.25, max: .3 + Math.random() * .26, spark: 2, vy: .9 + Math.random(), vx: b.vx * .25, vz: b.vz * .25 }); if (Math.random() < .22) P.emit(b.x, b.y + .4, b.z, { size: .3 * b.s, grow: .9, max: .8, spark: .45, vy: 1.6 });
+    }
+    this.l = this.l.filter((b) => b.t > 0);
+  }
+}
+// Schein eigener Scheinwerfer, wenn man von vorn hineinschaut: heller Kern, warmer Hof, feine Strahlen wie im Auge oder in der Kamera
+export class Flare {
+  constructor(scene, n = 4) {
+    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('a', this.a);
+    this.o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      vertexShader: 'attribute vec4 a;varying vec2 q;varying float k;void main(){k=a.w;q=position.xy*2.;vec4 c=modelViewMatrix*vec4(a.xyz,1.);c.xy+=position.xy*(2.+1.4*k);gl_Position=projectionMatrix*c;}',
+      fragmentShader: `varying vec2 q;varying float k;void main(){float d=length(q),a=atan(q.y,q.x),f=smoothstep(1.,.35,d);
+        float ray=pow(abs(cos(a*3.+.35)),70.)*.5+pow(abs(cos(a*7.+1.1)),40.)*.22,core=exp(-d*d*210.),halo=.085/(.05+d*d*14.),st=exp(-abs(q.y)*70.)*exp(-abs(q.x)*3.4);
+        vec3 c=vec3(1.,.98,.9)*core*1.3+vec3(1.,.85,.55)*halo*.34*f+vec3(1.,.9,.68)*ray*exp(-d*7.5)*.55+vec3(.75,.85,1.)*st*.2*f;gl_FragColor=vec4(c*k,0.);}` })); this.o.frustumCulled = false; this.o.renderOrder = 8; scene.add(this.o);
+  }
+  set(l) { l.forEach(([p, k], i) => this.a.setXYZW(i, p.x, p.y, p.z, k)); this.a.needsUpdate = true; this.g.instanceCount = l.length; this.o.visible = l.length > 0; }
 }
 export class Ribbon { // Leuchtbahn hinter einem Rücklicht
   constructor(scene, n = 34, w = .1) {

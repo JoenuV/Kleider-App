@@ -204,3 +204,11 @@ test('Hin und her: schnelles Umlegen wirft das Auto in der Kurve herum, ohne in 
     const id = spec.id + ' Takt ' + per; assert.ok(swings / bends > 1.5, id + ' nur ' + swings / bends); assert.ok(hits / bends < .8, id + ' Aufpralle ' + hits / bends); assert.ok(lo < -.35 && hi > .35, id + ' Winkel ' + lo + ' ' + hi); assert.ok(best >= 2, id);
   }
 });
+test('Gerader Drift: leicht gegenlenken oder loslassen hält das Auto quer und geradeaus, voller Gegeneinschlag dreht um', () => {
+  for (const spec of CARS) for (const hold of [-.5, -.7, 0]) for (const dir of [1, -1]) for (const wet of [false, true]) {
+    const t = Track.street(), c = newCar(t, spec, wet), id = `${spec.id} ${hold} ${dir}`; c.v = spec.top * .7; let hits = 0, most = 0;
+    for (let i = 0; i < 120 * 6; i++) { t.ensure(c.s + 500); step(c, { steer: i < 42 ? dir : hold * dir, drift: true }, 1 / 120); if (c.hit) hits++; if (i > 240) { assert.ok(c.drift === dir && c.beta * dir > spec.angle * .6, id + ' nicht mehr quer ' + c.beta); most = Math.max(most, Math.abs(c.phi)); } }
+    assert.equal(hits, 0, id + ' in der Wand'); assert.ok(most < .12 && Math.abs(c.d) < 2, id + ` nicht gerade ${most} ${c.d}`); assert.ok(c.v > 20, id);
+  }
+  const t = Track.street(), c = newCar(t, CARS[0], false); c.v = 25; for (let i = 0; i < 260; i++) { t.ensure(c.s + 500); step(c, { steer: i < 40 ? 1 : i < 130 ? -.5 : -1, drift: true }, 1 / 120); } assert.equal(c.drift, -1);
+});

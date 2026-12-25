@@ -19,6 +19,10 @@ Vier Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht e
 
 Hin und her driften (`flick`, `manji` in `src/physics.js`): Wer im Drift den Lenker schnell von einer Seite auf die andere reisst, wirft das Heck sofort herum. Danach folgt das Auto 1.5 s lang der Strasse, nur die Karosserie schwingt. Langsames Gegenlenken macht wie bisher den Bogen weiter. Jeder weitere Umschwung in Folge zählt mehr Punkte.
 
+Gerade driften (`glide` in `src/physics.js`): Leicht gegenlenken, oder auf gerader Strasse den Lenker loslassen, und das Auto bleibt quer und rutscht geradeaus. Voller Gegeneinschlag dreht den Drift um. Auf der Geraden gibt es dafür etwas weniger Punkte je Meter.
+
+Explosionen (`fireball`, `Brands` in `src/fx.js`): Blitz, Druckwelle, Feuerball, Feuersäule, schwarzer Rauch und brennende Trümmer. Die Teilchen sind kleine Flächen statt Punkte, weil das iPhone grosse Punkte abschneidet. Im Countdown schalten sich die Scheinwerfer richtig ein (`Flare`), der Schein sitzt in der Mitte der Lampen (`m.lens` in `src/car.js`).
+
 Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
