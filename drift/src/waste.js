@@ -7,7 +7,8 @@ const FIRST = ['reis', 'ruine', 'wueste', 'sturm', 'schlucht', 'oel'], REST = FI
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export class WasteTrack extends Track {
-  constructor(seed) { super(seed, false, 'reis'); this.waste = true; this.bag = [...FIRST]; const r = rng(seed ^ 0x77a5); this.zone = (n) => { n = Math.max(0, n); while (this.bag.length <= n) { const l = [...REST]; for (let i = l.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; } if (l[0] === this.bag.at(-1)) l.push(l.shift()); this.bag.push(...l); } return this.bag[n]; }; }
+  // race: Rennstrecke mit Ziel, einmal durch alle fünf Zonen und dann in die Stadt
+  constructor(seed, race = false) { super(seed, false, 'reis'); this.waste = true; this.bag = [...FIRST]; const r = rng(seed ^ 0x77a5); this.zone = (n) => { n = Math.max(0, n); while (this.bag.length <= n) { const l = [...REST]; for (let i = l.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [l[i], l[j]] = [l[j], l[i]]; } if (l[0] === this.bag.at(-1)) l.push(l.shift()); this.bag.push(...l); } return this.bag[n]; }; if (race) this.town(ZONE * FIRST.length - 100); }
   corner() { // weite Bögen, am Anfang fast gerade: der Einschlag liegt vor dem Auto
     const r = this.r, L = this.heading + 1.3, R = 1.3 - this.heading; if (this.length < ZONE) { this.arc(280, .2, this.heading > 0 ? -1 : 1); return; }
     const dir = Math.min(L, R) < .5 || r() < .6 ? (L > R ? -1 : 1) : r() < .5 ? -1 : 1; this.arc(135 + r() * 110, Math.min(dir < 0 ? L : R, .45 + r() * .85), dir);

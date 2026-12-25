@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
+import { Duel, LANE, rivalSpec } from '../src/race.js';
 import { WasteTrack, STRIKE } from '../src/waste.js';
 import { SkyTrack, TAKE } from '../src/sky.js';
 import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
@@ -360,4 +361,12 @@ test('Druckwelle: Autos in der Nähe fliegen vom Einschlag weg und explodieren, 
 test('Gegenverkehr hat alles, was zum Zeichnen nötig ist (sonst wird er unsichtbar)', () => {
   const T = new Track(3), c = newCar(T, CARS[0], false), F = new Traffic(T, 'high', rng(5)); c.v = 25; let n = 0;
   for (let i = 0; i < 120 * 30; i++) { T.ensure(c.s + 600); step(c, makeBot(1)(c), 1 / 120); F.step(c, 1 / 120, () => [CARS[1], 1]); for (const q of F.cars) { n++; for (const k of ['x', 'y', 'z', 's', 'd', 'v', 'phi', 'beta', 'steer', 'drift', 'alt']) assert.ok(Number.isFinite(q[k]), k + ' fehlt'); assert.ok(q.spec.box); } } assert.ok(n > 0);
+});
+
+test('Special als Rennen: alle fünf Zonen, dann Stadt und Ziel, der Gegner kommt an', () => {
+  for (const seed of [3, 44, 901]) for (const [i, j] of [['demon', 'hachi'], ['mad', 'demon'], ['demon', 'mad']]) {
+    const A = CARS.find((c) => c.id === i), B = CARS.find((c) => c.id === j), T = new WasteTrack(seed, true), me = newCar(T, A, false, -LANE), foe = newCar(T, rivalSpec(B, A), false, LANE), D = new Duel(me, foe), H = human(); let u, k = 0;
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map((z) => T.biome(z * 600 + 300)), ['reis', 'ruine', 'wueste', 'sturm', 'schlucht', 'oel']); assert.equal(T.city % 60, 0); assert.ok(T.city >= 3600 && T.city < 3900, 'Stadt bei ' + T.city); assert.ok(T.finish > T.city + 300); assert.equal(T.biome(T.finish), 'stadt');
+    for (; k < 120 * 200 && !(D.tMe && D.tFoe); k++) { if (k % 2 === 0) u = H(me); if (!D.tMe) step(me, u, 1 / 120); D.step(1 / 120); } assert.ok(D.tMe && D.tFoe, `${i} gegen ${j}: ${D.tMe} ${D.tFoe}`); assert.ok(Math.abs(D.tMe - D.tFoe) < 25, 'Abstand ' + (D.tMe - D.tFoe));
+  }
 });

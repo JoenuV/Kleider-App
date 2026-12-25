@@ -73,8 +73,8 @@ export class Track {
     this.corners.push({ s: s0, end: this.length, dir, radius: 1 / peak, turn });
   }
   // Rennstrecke mit Ende: Pass, dann Stadt mit weiten Bögen, Zielgerade und Auslauf
-  town() {
-    while (this.length < PASS) { this.corner(); this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75); }
+  town(pass = PASS) {
+    while (this.length < pass) { this.corner(); this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75); }
     this.straight(60 + (60 - (this.length % 60)) % 60); // Stadtgrenze auf einer Abschnittsgrenze
     while (this.length % 60) this.straight(STEP);
     this.city = this.level = this.length; this.straight(80);
