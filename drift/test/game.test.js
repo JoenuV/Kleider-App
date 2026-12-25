@@ -242,3 +242,11 @@ test('Rastplatz und Tankstelle: man kann hineinfahren, parken, weiterfahren; nur
   for (let s = 1; s < 30; s++) { const t = new Track(s * 13, false, 'vorort'), l = []; for (let k = 0; k < 120; k++) if (t.scene(k) === 'tank') l.push(k); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > 9, 'Tankstellen zu dicht'); assert.ok(l.length > 2); }
   console.log('Tankstellen in', have, 'von', z, 'Vorstädten'); assert.ok(have > z * .55);
 });
+test('Hin und her schwingt wie ein Pendel: weich gezogen oder gerissen, das Heck springt nie', () => { // auf gerader Strasse, langsamere Takte brauchen eine Kurve
+  for (const spec of CARS) for (const per of [.55, .7, .8]) for (const snap of [false, true]) {
+    const t = Track.street(), c = newCar(t, spec, false, -2), id = `${spec.id} Takt ${per} ${snap ? 'gerissen' : 'weich'}`; c.v = spec.top * .6; let last = 0, turn = 0, swings = 0, lo = 0, hi = 0, hits = 0, acc = 0, top = 0, yaw = 0, phi = c.phi, kink = 0;
+    for (let i = 0; i < 120 * 6; i++) { const T = i / 120 - .25, w = Math.cos((T / per) * Math.PI), u = T < 0 ? 1 : snap ? Math.max(-1, Math.min(1, w * 8)) : w; step(c, { steer: u, drift: true }, 1 / 120); swings += c.flick; if (c.hit) hits++;
+      const v = (c.beta - last) * 120, y = (c.phi - phi) * 120; if (T > 0) { acc = Math.max(acc, Math.abs(v - turn) * 120); if (T > per) top = Math.max(top, Math.abs(v)); kink = Math.max(kink, Math.abs(y - yaw) * 120); lo = Math.min(lo, c.beta); hi = Math.max(hi, c.beta); } last = c.beta; turn = v; phi = c.phi; yaw = y; }
+    assert.equal(hits, 0, id + ' in der Wand'); assert.ok(swings >= Math.floor(5.6 / per) - 1, `${id} nur ${swings} Umschwünge`); assert.ok(lo < -spec.angle * .7 && hi > spec.angle * .7, `${id} Winkel ${lo} ${hi}`); if (!snap) assert.ok(top < (hi - lo) / 2 * Math.PI / per * 1.5, `${id} klappt um statt dem Daumen zu folgen`); assert.ok(acc < 80 && kink < 40, `${id} ruckt: ${acc.toFixed(0)} ${kink.toFixed(0)}`);
+  }
+});
