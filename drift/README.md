@@ -19,15 +19,15 @@ Vier Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht e
 
 Fahrart unter «Settings / Drift» (`free` und `fixed` in `src/physics.js`, `c.fixed` am Auto des Spielers, Gegner fahren immer frei):
 
-Free: Solange Drift gedrückt ist, gibt der Daumen den Winkel stufenlos vor, von ganz links bis ganz rechts. Die Seite wechselt von selbst, sobald der Lenker über die Mitte geht. Das Heck ist träge wie ein Pendel (`turn`, `aim`), darum springt nichts. In die Kurve hinein zieht das Auto wie gewohnt (`pull`, Umkehrung `lock` für die Fahrer am Computer). Auf der Geraden und gegen die Kurve schiebt es nur sanft zur Seite (`soft`), nach einem Umschwung folgt der Weg 1.7 s lang der Strasse (`sway`, `manji`). Jeder weitere Umschwung in Folge (`flick`) zählt mehr Punkte. In der ersten Sekunde eines Drifts nähert sich das Auto der Mauer innen nur weich.
+New (`free`): Solange Drift gedrückt ist, gibt der Daumen den Winkel stufenlos vor, von ganz links bis ganz rechts. Die Seite wechselt von selbst, sobald der Lenker über die Mitte geht. Das Heck ist träge wie ein Pendel (`turn`, `aim`), darum springt nichts. In die Kurve hinein zieht das Auto wie gewohnt (`pull`, Umkehrung `lock` für die Fahrer am Computer). Auf der Geraden und gegen die Kurve schiebt es nur sanft zur Seite (`soft`), nach einem Umschwung folgt der Weg 1.7 s lang der Strasse (`sway`, `manji`). Jeder weitere Umschwung in Folge (`flick`) zählt mehr Punkte. In der ersten Sekunde eines Drifts nähert sich das Auto der Mauer innen nur weich.
 
-Lenker loslassen bei Free (`glide`): Das Auto behält den Winkel und rutscht der Strasse nach, auf der Geraden schnurgerade. In längeren Kurven trägt es einen dabei hinaus. Gibt etwas weniger Punkte je Meter.
+Lenker loslassen bei New (`glide`): Das Auto behält den Winkel und rutscht der Strasse nach, auf der Geraden schnurgerade. In längeren Kurven trägt es einen dabei hinaus. Gibt etwas weniger Punkte je Meter.
 
 Spin (Taste E, `twirl` in `src/physics.js`): Antippen dreht das Auto einmal ganz herum (360 Grad). Halten lässt es bei 180 Grad rückwärts rutschen, beim Loslassen dreht es fertig. `spin` ist der Drehwinkel, `head(c)` die Richtung der Nase. Braucht rund 40 km/h, der MadTruck kann es wegen des Anhängers nicht.
 
 Der DeLorean (`src/delo.js`) schwebt: `pop` hebt ihn beim Losfahren an und klappt die Räder waagrecht, beim Parkieren am Schluss und im dichten Verkehr von «FuryRumble» steht er auf den Rädern. Regen macht ihm nichts aus. Ab 88 Meilen pro Stunde (142 km/h) zieht er kurz zwei Feuerspuren (`flux` in `src/main.js`).
 
-Fixed: Der Lenker wählt nur die Seite, das Auto stellt sich von selbst voll quer. Wer ihn in einem Zug hinüberzieht, schwingt das Heck herum (`sweep`, `flick`). Leicht gegenlenken, oder auf der Geraden loslassen, hält den Drift gerade. Voller Gegeneinschlag dreht ihn um.
+Classic (`fixed`): Der Lenker wählt nur die Seite, das Auto stellt sich von selbst voll quer. Wer ihn in einem Zug hinüberzieht, schwingt das Heck herum (`sweep`, `flick`). Leicht gegenlenken, oder auf der Geraden loslassen, hält den Drift gerade. Voller Gegeneinschlag dreht ihn um.
 
 Explosionen (`fireball`, `Brands` in `src/fx.js`): Blitz, Druckwelle, Feuerball, Feuersäule, schwarzer Rauch und brennende Trümmer. Die Teilchen sind kleine Flächen statt Punkte, weil das iPhone grosse Punkte abschneidet. Im Countdown schalten sich die Scheinwerfer richtig ein (`Flare`), der Schein sitzt in der Mitte der Lampen (`m.lens` in `src/car.js`).
 
