@@ -3,6 +3,8 @@ import { SCENE } from './biome.js';
 
 // Werte in SI. grip/slide = Querbeschleunigung im Griff bzw. im Drift.
 // stats: 1-10 für die Anzeige in der Garage.
+// Reihenfolge in der Garage: zuerst die Strassenautos von stark bis gemütlich, dann der übertriebene Twingo,
+// zuletzt die drei mit eigenem Special. Gespeichert wird die id, die Reihenfolge darf sich also ändern
 export const CARS = [
   // die Legende vom Pass: nicht mehr Endtempo als der Oni, aber in den Kurven allen ausser dem Twingo überlegen und im Regen kaum langsamer
   { id: 'hachi', box: [2.1, .88], name: 'AE86', kind: 'Downhill legend', note: 'Delivers tofu. Unbeatable in corners.',
@@ -14,23 +16,26 @@ export const CARS = [
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [9, 9, 5, 5] },
   { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
-  // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
-  { id: 'king', box: [1.72, .86], name: 'Twingo', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
-    top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },
   { id: 'miata', box: [1.98, .88], name: 'Miataaaaaaa', kind: 'Open-top roadster', note: 'Good at everything, bad at nothing.',
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
   { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
     top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
-  // Sattelzug: tow = Anhänger (Kupplung hinter der Mitte, Kupplung bis Achse, bis Heck, halbe Breite), ram = schleudert andere Autos weg, ohne selbst Schaden zu nehmen
-  { id: 'mad', box: [2.8, 1.16], tow: { hitch: 1.5, axle: 4.6, tail: 6.35, w: 1.12 }, ram: true, name: 'MadTruck', kind: 'War machine', note: 'Rams everything off the road.',
-    top: 47, acc: 11, grip: 10, slide: 19, angle: 0.4, wet: 0.92, brake: 21, calm: 14, stats: [6, 7, 7, 4] },
+  // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
+  { id: 'king', box: [1.72, .86], name: 'Twingo', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
+    top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },
   // fährt auf Rädern, fly: kann auf Knopfdruck abheben (glide). Zeitsprung bei 88 Meilen pro Stunde: main.js (flux) und time.js
   { id: 'delo', box: [2.16, 1.03], fly: true, name: 'DeLorean', kind: 'Flying time machine', note: 'Can lift off. Hit 88 mph to jump in time.',
     top: 46, acc: 10.5, grip: 9, slide: 19.4, angle: 0.72, wet: 0.84, brake: 22, calm: 15, stats: [6, 6, 7, 9] },
-  // zweites Endzeit-Auto: rammt wie der MadTruck, aber schnell und ohne Anhänger (tough: Mauern schaden weniger)
+  // Endzeit-Auto: rammt wie der MadTruck, aber schnell und ohne Anhänger (tough: Mauern schaden weniger)
   { id: 'demon', box: [2.72, 1.13], ram: true, tough: 0.65, name: 'MadDemon', kind: 'Wasteland muscle', note: 'Blown V8 with spikes. Rams and drifts.',
     top: 56, acc: 17.5, grip: 9.4, slide: 21.5, angle: 0.72, wet: 0.84, brake: 24, calm: 16, stats: [10, 10, 6, 9] },
+  // Sattelzug: tow = Anhänger (Kupplung hinter der Mitte, Kupplung bis Achse, bis Heck, halbe Breite), ram = schleudert andere Autos weg, ohne selbst Schaden zu nehmen
+  { id: 'mad', box: [2.8, 1.16], tow: { hitch: 1.5, axle: 4.6, tail: 6.35, w: 1.12 }, ram: true, name: 'MadTruck', kind: 'War machine', note: 'Rams everything off the road.',
+    top: 47, acc: 11, grip: 10, slide: 19, angle: 0.4, wet: 0.92, brake: 21, calm: 14, stats: [6, 7, 7, 4] },
 ];
+// Bis Dezember 2026 wurde die Nummer in dieser alten Reihenfolge gespeichert
+const OLD = ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'];
+export const carAt = (v, none = 0) => { const i = CARS.findIndex((c) => c.id === (typeof v === 'number' ? OLD[v] : v)); return i < 0 ? none : i; };
 export const MAD = CARS.findIndex((c) => c.id === 'mad');
 // Womit der Gegenverkehr unterwegs ist: zwei weisse Kastenwagen und zwei blaue Mini-Pritschen, jeder mit eigenem Modell
 const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS.find((c) => c.id === 'kei');

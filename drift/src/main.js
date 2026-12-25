@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
-import { CARS, FLEET, MAD, LONG, START, newCar, hitch, step, head, newRun, score, harm, SMOKE, GATE, OVER } from './physics.js';
+import { CARS, carAt, FLEET, MAD, LONG, START, newCar, hitch, step, head, newRun, score, harm, SMOKE, GATE, OVER } from './physics.js';
 import { U, rustMat } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, LAND, HEAT, PLACES } from './biome.js';
@@ -37,12 +37,12 @@ function boot() {
 
   // Was beim Rammen durch die Luft fliegt: alle Autos ausser dem Truck selbst, dazu der Kastenwagen
   const KINDS = [...CARS.keys()].filter((i) => i !== MAD).concat(CARS.length), crowd = new Crowd(scene, KINDS.map((i) => models[i])), kindOf = (i) => KINDS.findIndex((k) => (CARS[k] ?? FLEET[k - CARS.length]).id === (CARS[i] ?? FLEET[i - CARS.length]).id);
-  let sel = clamp(store.get('auto', 0), 0, CARS.length - 1), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
+  let sel = carAt(store.get('auto', 0)), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
   const pixel = new Pixel(); let px = store.get('pixel', false), popK = 0;
   // Rennen: vs = eingeschaltet, foeSel = gewählter Gegner (-1 zufällig), foe/foeM = sein Auto und Modell, duel = laufendes Rennen
   let vs = store.get('rennen', false), free = store.get('endlos', false), // free = ohne Uhr
      fury = store.get('rumble', false), long = store.get('rumbleendlos', false), mob = null, swap = false, boomT = 0, shoutT = 0, // FuryRumble: mob = Autos zum Rammen, long = ohne Uhr, swap = ab dem nächsten Start im MadTruck
-     foeSel = store.get('gegner', -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
+     foeSel = carAt(store.get('gegner', -1), -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
   // Heimweg nach Ablauf der Zeit: rec = neuer Rekord, best = alter; park = das Einparken neben dem Laden; stand = abgestellte Autos [Modell, Meter ab dem Laden, quer, Drehung]
   // Feuer nach einem Unfall mit rauchendem Motor: burning = Stärke des Brandes, blown = Explosion {t: Sekunden seither}
   if (fury) { vs = false; free = long; } let burning = 0, blown = null, blazeT = 0; blaze.m.uniforms.uS = pyre.m.uniforms.uS = bursts.m.uniforms.uS = crowd.lamps.u.uS = puffs.m.uniforms.uS;
@@ -78,7 +78,7 @@ function boot() {
     const extra = skyway || nuke; if (swap && !extra) { sel = MAD; swap = false; } vs = nuke ? art === 'race' : want.vs && !extra; fury = nuke ? art === 'fury' : want.fury && !skyway; free = nuke ? art === 'free' || (fury && long) : extra || (want.free && !vs); crowd.clear(); bursts.clear(); brands.clear(); if (fury || nuke) crowd.warm(); weather = want.weather; place = want.place; seen = ''; rains = forecast(seed, mode === 'garage' && weather === 'zufall' ? 'klar' : weather); if (skyway) { const r0 = rains; rains = (s) => s < TAKE + 150 && r0(s); } if (nuke) rains = () => false; pour = rains(6); rainK = +pour; wet = pour; burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
     const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : skyway ? new SkyTrack(seed) : nuke ? new WasteTrack(seed, race) : new Track(seed, race, place); track.free = free || fury; foeI = race ? rival() : -1; const at = CARS[sel].tow || CARS[foeI]?.tow ? LONG : START; car = newCar(track, { ...CARS[sel] }, wet, -LANE, at); car.fixed = fixed; car.valet = true; document.body.classList.toggle('rig', !!car.tow); puffT = 0; smoking = wreck = false; run = newRun(wet, free); if (fury && !free) { run.time = RUSH; run.gate = Infinity; } foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; flow = race || inn || fury || skyway ? null : new Traffic(track, busy); mob = inn || race || !(fury || CARS[sel].ram) ? null : new Mob(track, KINDS.map((i) => CARS[i] ?? FLEET[i - CARS.length]), fury); rosten(false); if (nuke && mob) mob.full = 5; /* freie Sicht auf den Einschlag */ crowd.rust = false; doom.start(track); pyre.clear(); $('nova').style.background = nuke ? '' : '#e6f3ff'; zone0 = track.zone; rain0 = rains; epoch(0); leap = nova = ice = 0; cool = 8; document.body.classList.toggle('time', !!CARS[sel].fly); document.body.classList.toggle('wing', !!CARS[sel].fly && !track.fly); abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beams.forEach((b, i) => (b.visible = race && !i));
     if (race) { foe = newCar(track, rivalSpec(CARS[foeI], CARS[sel], .925 + Math.random() * .03), wet, LANE, at); foeM = models[foeI]; foeM.k = rainK; duel = new Duel(car, foe); } rainy(0);
-    flew = false; camAlt = 0; document.body.classList.toggle('sky', !!track.fly); { const o = [0, 1, 2, 3, 5, 6].filter((i) => i !== sel), kd = track.fly ? o.map(kindOf) : []; for (const k of kd) crowd.parts(k); show.start(track, kd, track.fly ? o.map((i) => CARS[i]) : []); }
+    flew = false; camAlt = 0; document.body.classList.toggle('sky', !!track.fly); { const o = CARS.map((_, i) => i).filter((i) => i !== sel && !CARS[i].ram && !CARS[i].fly && CARS[i].id !== 'king'), kd = track.fly ? o.map(kindOf) : []; for (const k of kd) crowd.parts(k); show.start(track, kd, track.fly ? o.map((i) => CARS[i]) : []); }
     if (!same) world.reset(track, inn ? track.home + SHOW : 0); if (mob && fury) { track.ensure(500); mob.start(car.s); } trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; air(99); pose(0); hud();
   }
   // Nach der Druckwelle sind auch die entgegenkommenden Autos verrostet; das eigene und das des Gegners bleiben, wie sie sind
@@ -321,7 +321,7 @@ function boot() {
     $('stats').innerHTML = STAT.map((s, i) => `<div><span>${s}</span><b role="img" aria-label="${c.stats[i]} out of 10">${Array.from({ length: 10 }, (_, k) => `<i class="${k < c.stats[i] ? 'on' : ''}"></i>`).join('')}</b></div>`).join('');
     const b = store.get('best', {})[key()]; txt('go', vs ? 'Start race' : 'Start run'); $('sky').hidden = !(c.id === 'delo' || c.ram); options();
     const d = store.get('duelle', {})[key()]; if (vs) txt('best', d ? tally(d) + (d.t ? ', best time ' + clock(d.t) : '') : 'No race with this car yet'); else txt('best', b ? 'Best ' + num(b.score) + ' points, ' + weg(b.m, 1) : 'No best run with this setup yet');
-    store.set('auto', sel);
+    store.set('auto', CARS[sel].id);
   }
   const tally = (d) => d.w + (d.w === 1 ? ' win, ' : ' wins, ') + d.l + (d.l === 1 ? ' loss' : ' losses');
   const key = () => nuke ? CARS[sel].id + ARTS[art][0] + (fury && !free ? '-90' : '') : CARS[sel].id + (fury ? '-fury' : '') + (weather === 'regen' ? '-regen' : '') + (skyway ? '-sky' : free ? '-endlos' : '');
@@ -366,7 +366,7 @@ function boot() {
   function options() {
     const on = (id, v) => $(id).setAttribute('aria-pressed', v), off = store.get('stumm', false), r = foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random';
     on('solo', !want.vs && !want.free && !want.fury); on('free', want.free && !want.fury); on('race', want.vs); on('fury', want.fury); on('timed', !long); on('endless', long); $('len').hidden = !want.fury; $('rival').hidden = !want.vs; $('rl').hidden = !want.vs && !want.fury; txt('rl', want.fury ? 'Length' : 'Rival'); on('dry', want.weather === 'klar'); on('wet', want.weather === 'regen'); on('mix', want.weather === 'zufall'); for (const l in LEVELS) on('t-' + l, busy === l); $('tr').hidden = $('trs').hidden = want.vs || want.fury; /* jede Art zeigt nur, was für sie gilt */ on('smooth', !px); on('pixel', px); on('dfree', !fixed); on('dfixed', fixed); car.fixed = fixed; on('kph', !mph); on('mph', mph); on('words', words); on('nowords', !words); document.body.classList.toggle('still', !words); ink.mute = !words; on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); snd.mute(!off);
-    store.set('rennen', want.vs); store.set('endlos', want.free && !want.fury); store.set('rumble', want.fury); store.set('rumbleendlos', long); store.set('gegner', foeSel); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('drift', fixed ? 'fest' : 'frei'); store.set('texte', words); store.set('mph', mph); store.set('ort', want.place);
+    store.set('rennen', want.vs); store.set('endlos', want.free && !want.fury); store.set('rumble', want.fury); store.set('rumbleendlos', long); store.set('gegner', CARS[foeSel]?.id ?? -1); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('drift', fixed ? 'fest' : 'frei'); store.set('texte', words); store.set('mph', mph); store.set('ort', want.place);
     txt('sum', [want.fury ? 'FuryRumble, ' + (long ? 'infinite' : RUSH + ' s') : want.vs ? 'Race vs ' + r : want.free ? 'Infinite' : 'Drift run', { klar: 'Clear', regen: 'Rain', zufall: 'Changing weather' }[want.weather], ...(want.place === 'zufall' ? [] : [ortName()]), ...(px ? ['Pixel art'] : [])].map((s) => s.replaceAll(' ', '\u00a0')).join('\u00a0/ '));
     txt('tip', tip || (mode !== 'garage' && later() ? 'Your changes start with the next run.' : ''));
   }

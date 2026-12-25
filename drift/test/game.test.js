@@ -6,7 +6,7 @@ import { HOVER, OVER } from '../src/physics.js';
 import { ERAS, zoneOf, JUMP } from '../src/time.js';
 import { WasteTrack, STRIKE } from '../src/waste.js';
 import { SkyTrack, TAKE } from '../src/sky.js';
-import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
+import { WALL, CARS, FLEET, MAD, carAt, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
@@ -344,7 +344,7 @@ test('Spin schleudert: gut anderthalb Sekunden, das Auto rutscht zur Seite und d
 });
 
 test('Special der Endzeit-Autos: Einschlag über gerader Strasse, dann fünf Zonen Ödland, Heimweg in die Stadt', () => {
-  const Z = Object.keys(WASTE), rams = CARS.filter((c) => c.ram); assert.deepEqual(rams.map((c) => c.id), ['mad', 'demon']); assert.equal(CARS.at(-1).id, 'demon', 'neue Autos hinten anfügen, die Auswahl ist als Nummer gespeichert');
+  const Z = Object.keys(WASTE), rams = CARS.filter((c) => c.ram); assert.deepEqual(rams.map((c) => c.id), ['demon', 'mad']);
   for (const k of Z) assert.ok(!PLACES.includes(k), k + ' wählbar');
   for (const seed of [3, 44, 901]) for (const spec of rams) {
     const T = new WasteTrack(seed), c = newCar(T, spec, false, -2), bot = makeBot(1), seen = []; assert.ok(STRIKE < 200); T.ensure(7000); for (let s = 0; s < 600; s += 10) { assert.equal(T.biome(s), 'reis'); assert.ok(Math.abs(T.at(s).k) < .006, 'am Anfang fast gerade'); }
@@ -391,4 +391,10 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
       for (let i = 1; i < T.nodes.length; i++) { const g = (T.nodes[i].y - T.nodes[i - 1].y) / 2; assert.ok(Number.isFinite(g) && g < .001 && g > -.09, `${E.year} ${i * 2} ${g}`); if (i > 126) assert.ok(Math.abs(g - (T.nodes[i - 1].y - T.nodes[i - 2].y) / 2) < .0031); } n++;
     } assert.equal(n, 4); assert.equal(T.zone, base); assert.equal(T.biome(at), 'berg'); if (race) assert.equal(T.biome(T.finish), 'stadt');
   }
+});
+
+test('Reihenfolge der Autos: die mit Special am Schluss, alte Speicherstände zeigen noch auf dasselbe Auto', () => {
+  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'Oni', 'Yuki', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
+  ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'].forEach((id, i) => { assert.equal(CARS[carAt(i)].id, id); assert.equal(CARS[carAt(id)].id, id); });
+  assert.equal(carAt(-1, -1), -1); assert.equal(carAt('weg'), 0); assert.equal(CARS[MAD].id, 'mad');
 });
