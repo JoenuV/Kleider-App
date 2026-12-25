@@ -3,13 +3,14 @@ import { HALF_W } from './track.js';
 // Werte in SI. grip/slide = Querbeschleunigung im Griff bzw. im Drift.
 // stats: 1-10 für die Anzeige in der Garage.
 export const CARS = [
-  // die Legende vom Pass: nicht mehr Endtempo als der Oni, aber in den Kurven allen ausser dem Twingo überlegen, auch im Regen
+  // die Legende vom Pass: nicht mehr Endtempo als der Oni, aber in den Kurven allen ausser dem Twingo überlegen und im Regen kaum langsamer
   { id: 'hachi', box: [2.1, .88], name: 'AE86', kind: 'Downhill legend', note: 'Delivers tofu. Unbeatable in corners.',
     top: 54, acc: 15, grip: 16, slide: 28, angle: 0.74, wet: 0.95, brake: 26, calm: 15, stats: [9, 9, 10, 10] },
-  { id: 'kaze', box: [2.1, .93], name: 'RX7', kind: 'Rotary sports car', note: 'Huge angles, big points, little grip.',
-    top: 48, acc: 10.5, grip: 8.2, slide: 20.5, angle: 0.8, wet: 0.7, stats: [7, 7, 4, 10] },
-  { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'The fastest. Start your drifts early.',
-    top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [10, 9, 5, 5] },
+  // Gegenstück zum AE86: mehr Leistung und Endtempo, weniger Griff. Trocken etwa gleich schnell, im Regen dahinter
+  { id: 'kaze', box: [2.1, .93], name: 'RX7', kind: 'Twin-turbo rotary', note: 'Raw power, huge angles. Hates rain.',
+    top: 55, acc: 16.5, grip: 10.2, slide: 24.5, angle: 0.8, wet: 0.82, brake: 24, calm: 15, stats: [10, 10, 8, 10] },
+  { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'Fast and heavy. Start your drifts early.',
+    top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [9, 9, 5, 5] },
   { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
   // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo

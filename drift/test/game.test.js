@@ -45,11 +45,13 @@ test('Strecke kreuzt sich nicht und bleibt fahrbar', () => {
     for (const n of t.nodes) { assert.ok(Math.abs(n.a) < 1.45); assert.ok(Math.abs(n.k) < 1 / 28, 'Radius ' + 1 / n.k); }
   }
 });
-test('Fahrgefühl: Twingo beherrschbar und klar schneller, dahinter der AE86, Miata in der Mitte', () => {
+test('Fahrgefühl: Twingo beherrschbar und klar schneller, dahinter AE86 und RX7 etwa gleichauf, Miata in der Mitte', () => {
   const r = Object.fromEntries(CARS.map((s) => [s.id, drive(s)])); console.log(JSON.stringify(r));
   assert.ok(r.king.aufprallProKm < .3, 'Twingo knallt zu oft in die Wand'); assert.ok(r.king.schnitt > r.oni.schnitt * 1.2);
   assert.ok(r.miata.schnitt > r.kei.schnitt && r.miata.schnitt < r.oni.schnitt);
-  for (const id of ['kaze', 'oni', 'yuki', 'miata', 'kei']) assert.ok(r.hachi.schnitt > r[id].schnitt * 1.04, 'AE86 nicht klar vor ' + id); assert.ok(r.hachi.schnitt < r.king.schnitt); assert.ok(r.hachi.spitze < r.oni.spitze * 1.05); assert.ok(r.hachi.aufprallProKm < .3); assert.ok(r.miata.aufprallProKm < .3);
+  for (const top of ['hachi', 'kaze']) { for (const id of ['oni', 'yuki', 'miata', 'kei']) assert.ok(r[top].schnitt > r[id].schnitt * 1.04, top + ' nicht klar vor ' + id); assert.ok(r[top].schnitt < r.king.schnitt * .9); }
+  assert.ok(Math.abs(r.hachi.schnitt - r.kaze.schnitt) < 5, 'AE86 und RX7 nicht gleichauf'); assert.ok(r.kaze.spitze > r.hachi.spitze); assert.ok(r.kaze.aufprallProKm < .7);
+  const n = ['hachi', 'kaze'].map((id) => drive(CARS.find((c) => c.id === id), true).schnitt); console.log('nass', n); assert.ok(n[0] > n[1], 'AE86 im Regen nicht vorne'); assert.ok(r.hachi.spitze < r.oni.spitze * 1.05); assert.ok(r.hachi.aufprallProKm < .3); assert.ok(r.miata.aufprallProKm < .3);
 });
 test('Rennstrecke: Stadt mit Ziel, kreuzt sich nicht, Zielgerade gerade und flach', () => {
   for (let s = 0; s < 40; s++) {
