@@ -42,16 +42,22 @@ export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
 // Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
 export function hitch(c) {
   if (!c.spec.tow) return c;
-  c.tow ??= { b: { track: c.track, spec: { box: [(c.spec.tow.tail + 0.6) / 2, c.spec.tow.w] }, beta: 0 } }; c.tow.psi = c.phi + c.beta; tow(c, 0, true); return c;
+  c.tow ??= { b: { track: c.track, spec: { box: [(c.spec.tow.tail + 0.6) / 2, c.spec.tow.w] }, beta: 0 } }; c.tow.psi = c.tow.kin = c.phi + c.beta; tow(c, 0, true); return c;
 }
-// Die Achse folgt der Kupplung wie an einer Schnur; Knick begrenzt, das Heck bleibt zwischen den Mauern
+// Die Achse folgt der Kupplung wie an einer Schnur (kin). Dazu schleudert das Heck nach aussen (out): die Fliehkraft zieht,
+// eine weiche Feder hält dagegen, darum schwingt es nach und schlägt beim Richtungswechsel um. Das Heck bleibt zwischen den Mauern
 export function tow(c, dt, fresh = false) {
   const t = c.tow; if (!t) return; const w = c.spec.tow, h = c.phi + c.beta, hx = c.x - Math.sin(h) * w.hitch, hz = c.z + Math.cos(h) * w.hitch;
-  if (fresh || !(Math.hypot(hx - t.ax, hz - t.az) < w.axle * 2)) { t.ax = hx - Math.sin(t.psi) * w.axle; t.az = hz + Math.cos(t.psi) * w.axle; }
-  let psi = Math.atan2(hx - t.ax, t.az - hz); psi = h + clamp(Math.atan2(Math.sin(psi - h), Math.cos(psi - h)), -0.8, 0.8);
+  if (fresh || !(Math.hypot(hx - t.ax, hz - t.az) < w.axle * 2)) { t.kin = t.psi; t.ax = hx - Math.sin(t.psi) * w.axle; t.az = hz + Math.cos(t.psi) * w.axle; t.out = t.whip = t.pull = t.touch = 0; t.last = c.phi; }
+  const kin = Math.atan2(hx - t.ax, t.az - hz); t.kin = h + clamp(Math.atan2(Math.sin(kin - h), Math.cos(kin - h)), -0.8, 0.8);
+  if (dt > 0) {
+    t.pull += (clamp((c.v * (c.phi - t.last)) / dt, -24, 24) - t.pull) * (1 - Math.exp(-dt * 12)); t.last = c.phi; const goal = clamp(t.pull * (c.drift ? 0.038 : 0.02), -0.72, 0.72) * Math.min(1, c.v / 12);
+    t.whip += ((goal - t.out) * 26 - t.whip * 3.4) * dt; t.out += t.whip * dt;
+  }
+  let psi = h + clamp(t.kin + t.out - h, -1, 1);
   const p = c.track.at(Math.max(0, c.s - w.hitch - w.tail)), end = (hx - Math.sin(psi) * w.tail - p.x) * Math.cos(p.a) + (hz + Math.cos(psi) * w.tail - p.z) * Math.sin(p.a), lim = WALL - w.w, over = end > lim ? end - lim : end < -lim ? end + lim : 0;
-  if (over) psi += Math.asin(clamp(over / w.tail, -0.9, 0.9)); // Heck zur Strasse drehen
-  const b = t.b, m = b.spec.box[0] - 0.6; t.psi = psi; t.ax = hx - Math.sin(psi) * w.axle; t.az = hz + Math.cos(psi) * w.axle; b.phi = psi; b.v = c.v; b.x = hx - Math.sin(psi) * m; b.z = hz + Math.cos(psi) * m; b.s = Math.max(0, c.s - w.hitch - m); const q = c.track.at(b.s); b.d = (b.x - q.x) * Math.cos(q.a) + (b.z - q.z) * Math.sin(q.a);
+  t.touch = Math.sign(over); if (over) { psi += Math.asin(clamp(over / w.tail, -0.9, 0.9)); t.out = psi - t.kin; if (t.whip * over < 0) t.whip *= -0.35; } // Heck prallt von der Mauer ab
+  const b = t.b, m = b.spec.box[0] - 0.6; t.psi = psi; t.ax = hx - Math.sin(t.kin) * w.axle; t.az = hz + Math.cos(t.kin) * w.axle; b.phi = psi; b.v = c.v; b.x = hx - Math.sin(psi) * m; b.z = hz + Math.cos(psi) * m; b.s = Math.max(0, c.s - w.hitch - m); const q = c.track.at(b.s); b.d = (b.x - q.x) * Math.cos(q.a) + (b.z - q.z) * Math.sin(q.a);
 }
 
 export function step(c, input, dt) {

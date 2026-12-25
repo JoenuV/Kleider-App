@@ -79,8 +79,9 @@ export class Duel {
     const { me, foe } = this; this.t += dt; this.top = Math.max(this.top, me.v);
     if (this.tFoe) roll(foe, this.lane ?? (foe.d < me.d ? -LANE : LANE), this.end + STOP, dt); else step(foe, this.bot(foe, me, dt), dt);
     if (this.tMe) roll(me, -this.lane, this.end + STOP, dt);
+    // Anhänger zuerst: er schiebt den anderen zur Seite und wird dabei selbst zurückgeworfen (Heck weg vom anderen)
+    for (const [a, b] of [[me, foe], [foe, me]]) if (a.tow) { const k = bump(a.tow.b, b, 0); if (k !== null) { hold(b); this.bump = Math.max(this.bump, k); const o = a.tow.b, sg = Math.sign((b.x - o.x) * Math.cos(o.phi) + (b.z - o.z) * Math.sin(o.phi)) || 1; a.tow.whip = sg * Math.max(0.9, sg * a.tow.whip); a.tow.out += sg * 0.012; } }
     for (let i = 0; i < 3; i++) { const k = bump(me, foe); if (k === null) break; hold(me); hold(foe); this.bump = Math.max(this.bump, k); } // mehrmals, falls einer an der Mauer steht
-    for (const [a, b] of [[me, foe], [foe, me]]) if (a.tow) { const k = bump(a.tow.b, b, 0); if (k !== null) { hold(b); this.bump = Math.max(this.bump, k); } } // Anhänger: nur der andere weicht aus
     if (!this.tFoe && foe.s >= this.end) this.tFoe = this.t;
     if (!this.tMe && me.s >= this.end) { this.tMe = this.t; this.lane = foe.d < me.d ? -LANE : LANE; me.done = true; return true; }
     return false;

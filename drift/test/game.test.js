@@ -65,7 +65,7 @@ test('Rennen: beide kommen an, bleiben auf der Strasse, es ist knapp und beide k
   let wins = 0, n = 0;
   for (const wet of [false, true]) for (const me of CARS) for (const own of CARS) if (own !== me) {
     const r = duel(me, own, 20 + n, wet), id = me.id + ' gegen ' + own.id; n++; if (r.won) wins++;
-    assert.ok(r.me && r.foe, id + ' nicht angekommen'); assert.ok(Math.abs(r.me - r.foe) < 6, id + ' Abstand ' + (r.me - r.foe)); assert.ok(r.worst < .05, id + ' in der Wand ' + r.worst); assert.ok(r.deep < .12, id + ' ineinander ' + r.deep);
+    assert.ok(r.me && r.foe, id + ' nicht angekommen'); assert.ok(Math.abs(r.me - r.foe) < 6, id + ' Abstand ' + (r.me - r.foe)); assert.ok(r.worst < .05, id + ' in der Wand ' + r.worst); assert.ok(r.deep < .12, id + ' ineinander ' + r.deep); assert.ok(r.towT < .15, id + ' im Anhänger ' + r.towT);
     const [s, d, v, fs, fd, fv] = r.park; assert.ok(v < .5 && fv < .5 && s > 100 && fs > 100 && Math.abs(d - fd) > 3, id + ' geparkt ' + r.park);
   }
   console.log('Siege', wins, 'von', n); assert.ok(wins > n * .3 && wins < n * .85);
@@ -139,7 +139,7 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
     per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 3);
   }
   assert.ok(per.off === 0 && per.low > .5 && per.low < 1.3 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
-  for (const spec of CARS) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
+  for (const spec of CARS.filter((c) => !c.ram)) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
     const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rng(7)), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hit = null, hits = 0, after = 0, stuck = 0;
     for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
     console.log(spec.id, lane, 'Treffer', hits, 'Wucht', (hit?.b ?? 0).toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
@@ -149,7 +149,7 @@ test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall
   assert.equal(outcome({ b: 15, before: .5 }, SMOKE), 'fire'); assert.equal(outcome({ b: 4, before: .9 }, SMOKE), 'dent');
 });
 test('Gegenverkehr hoch, immer auf der falschen Seite: nichts bleibt stecken, alle halten vor Unfallwagen', () => {
-  for (const [i, spec] of CARS.entries()) {
+  for (const [i, spec] of CARS.entries()) { if (spec.ram) continue; // der MadTruck hat seinen eigenen Test
     const t = new Track(20 + i), c = newCar(t, { ...spec }, false, 3), F = new Traffic(t, 'high', rng(i + 1)), H = human(.1, true, () => 3); let n = 0, u, hits = 0, slow = 0, worst = 0;
     for (let k = 0; k < 120 * 120; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [MIX[n++ % MIX.length], 0])) hits++; slow = c.v < 3 ? slow + 1 : 0; worst = Math.max(worst, slow); }
     console.log(spec.id, 'Unfälle', hits, 'Strecke', c.s | 0, 'längster Stillstand', (worst / 120).toFixed(1) + 's'); assert.ok(hits > 3 && worst < 120 * 6 && c.s > 800);
@@ -186,6 +186,12 @@ test('Anhänger bleibt zwischen den Mauern und knickt nicht um', () => {
 });
 test('MadTruck räumt auch den normalen Gegenverkehr weg', () => {
   for (const seed of [5, 6, 7, 8, 9, 10]) { const t = new Track(seed), c = newCar(t, CARS[MAD], false), F = new Traffic(t, 'high', rng(seed)), M = new Mob(t, CARS.filter((q) => !q.tow), false), H = human(.1, false, () => 3); let u, n = 0, dent = 0;
-  for (let k = 0; k < 120 * 90; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const l = []; M.adopt(c, F, () => 0, l); l.push(...M.step(c, 1 / 120, false)); n += l.filter((e) => e.type === 'hit').length; if (F.step(c, 1 / 120, () => [CARS[0], 0])) dent++; }
+  for (let k = 0; k < 120 * 90; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const l = []; M.adopt(c, F, () => 0, l); l.push(...M.step(c, 1 / 120, false)); n += l.filter((e) => e.type === 'hit').length; for (const o of F.cars) if (M.touch(c, o)) dent++; if (F.step(c, 1 / 120, () => [CARS[0], 0])) dent++; }
   assert.ok(n > 8, n); assert.equal(dent, 0); }
+});
+test('Anhänger schleudert in Kurven nach aussen, schwingt um und beruhigt sich auf der Geraden', () => {
+  let outside = 0, bends = 0, most = 0, left = 0, right = 0;
+  for (const seed of [1, 2, 3]) { const t = new Track(seed), c = newCar(t, CARS[MAD], false), H = human(); let u; for (let i = 0; i < 120 * 90; i++) { t.ensure(c.s + 500); if (i % 2 === 0) u = H(c); step(c, u, 1 / 120); const off = c.tow.psi - c.phi; if (Math.abs(c.k) > .008) { bends++; const e = off * Math.sign(c.k); if (e > .03) outside++; most = Math.max(most, e); } if (off > .3) left++; if (off < -.3) right++; } }
+  assert.ok(outside / bends > .85, 'nur ' + outside / bends); assert.ok(most > .5 && most < 1); assert.ok(left > 100 && right > 100);
+  const t = Track.street(), c = newCar(t, CARS[MAD], false); c.v = 25; c.tow.out = .5; for (let i = 0; i < 120 * 4; i++) { t.ensure(c.s + 500); step(c, { steer: 0 }, 1 / 120); } assert.ok(Math.abs(c.tow.psi - c.phi) < .05, 'pendelt weiter ' + (c.tow.psi - c.phi));
 });

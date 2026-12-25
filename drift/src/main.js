@@ -105,7 +105,7 @@ function boot() {
     const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = c.phi + c.beta, r = m.root;
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)), -h, 0);
     m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012, -.1, .1); m.body.rotation.x = (c.braking ? -.025 : .008) + launch * .035; if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
-    if (m.rig && c.tow) m.rig.rotation.y = h - c.tow.psi; for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
+    if (m.rig && c.tow) { m.rig.rotation.y = h - c.tow.psi; m.rig.rotation.z = clamp((c.tow.out ?? 0) * .16 + (c.tow.whip ?? 0) * .03, -.13, .13); } for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
     m.pop?.(Math.max(0, popK)); cover(m, dt); m.seat?.(c !== car || !blown); m.brake((c.braking || mode === 'garage') && (c !== car || lit === 1));
     if (c === car && blown) { const t = blown.t, u = clamp(t / .62, 0, 1); r.position.y += 3.4 * u * (1 - u); r.rotation.x += Math.sin(u * 3.14) * .2; m.body.rotation.z += Math.sin(u * 3.14) * blown.side * .3 + blown.side * .035 * u; } // hochgeschleudert
     m.lights(c === car ? lit : 1); r.updateMatrixWorld();
@@ -126,7 +126,7 @@ function boot() {
       const k = 1 - Math.exp(-dt * 6.5), v = car.v / 45; cama += (car.phi + car.beta * .12 - cama) * k; roll += (car.beta * -.13 - roll) * (1 - Math.exp(-dt * 4)); shake *= Math.exp(-dt * 7);
       const beside = foe && mode !== 'end' ? clamp(1.6 - Math.abs(car.s - foe.s) / 7, 0, 1) : 0; pair += (beside - pair) * (1 - Math.exp(-dt * 2.5)); // Gegner daneben: Kamera etwas zurück und zu ihm hin
       const R = (port ? 5.9 : 5.6) + B.back + v * .7 + pair * (port ? 1.5 : .5), H = (port ? 3.05 : 2.5) + B.up, s = Math.sin(cama), c = Math.cos(cama), j = ink.calm ? 0 : shake + (car.boost > 0 ? .03 : 0), n = () => (Math.random() - .5) * j;
-      const side = clamp(-car.d * .12, -.6, .6) + (foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .22 : .08) : 0); cam.position.set(p.x - s * R + c * side + n(), p.y + H + n(), p.z + c * R + s * side + n()); cam.up.set(c * Math.sin(roll), Math.cos(roll), s * Math.sin(roll));
+      const side = clamp(-car.d * .12, -.6, .6) + (foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .22 : .08) : 0) + (car.tow && !park ? clamp(-Math.sin(car.tow.psi - car.phi) * 2.6, -1.9, 1.9) : 0); cam.position.set(p.x - s * R + c * side + n(), p.y + H + n(), p.z + c * R + s * side + n()); cam.up.set(c * Math.sin(roll), Math.cos(roll), s * Math.sin(roll));
       { const q = foe ? clamp(foe.d - car.d, -3, 3) * pair * (port ? .36 : .12) : 0; aim.set(p.x + s * (3.2 + B.far) + c * q, p.y + (port ? -.05 : .55), p.z - c * (3.2 + B.far) + s * q); } if (mode === 'count' && !ink.calm) return intro(port);
       if (park && !park.halt) { // Einparken: die Kamera bleibt auf der Strasse stehen und schaut auf Laden und Parkplatz
         if (park.phase > 0) orbE += dt; const t = Math.min(1, orbE / 2.8), e = t * t * (3 - 2 * t), q = track.at(track.home), X = Math.sin(q.a), Z = Math.cos(q.a), spot = (v, u, d, h) => v.set(q.x + X * u + Z * d, q.y + h, q.z - Z * u + X * d);
@@ -194,7 +194,7 @@ function boot() {
   }
   const v3 = new THREE.Vector3();
   function effects(dt) {
-    engine(dt);
+    engine(dt); whip(dt);
     const h = car.phi + car.beta, rx = Math.cos(h), rz = Math.sin(h), slip = car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + (car.braking ? .3 : 0);
     model.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4((model.rig ?? model.body).matrixWorld); trails[i].update(v3, rx, rz, Math.min(1, lit)); });
     const skid = launch > .25 || car.drift || (car.braking && car.v > 6 && !park); smokeT -= dt;
@@ -204,6 +204,14 @@ function boot() {
       else if (wet && car.v > 15 && smokeT <= 0) puffs.emit(v3.x, v3.y + .1, v3.z, { size: .25, grow: 1.3, max: .3, vy: 1, vx: Math.sin(car.phi) * car.v * .5, vz: -Math.cos(car.phi) * car.v * .5 });
     }); if (smokeT <= 0) smokeT = .035;
     if (car.touch && car.v > 8) { const p = track.at(car.s + car.touchAt), sd = car.touch; for (let i = 0; i < (car.hit ? 14 : 1); i++) puffs.emit(p.x + Math.cos(p.a) * sd * (HALF_W - .1), p.y + .5, p.z + Math.sin(p.a) * sd * (HALF_W - .1), { size: .07 + Math.random() * .07, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 3, max: .5, vx: Math.sin(p.a) * car.v * .6 - Math.cos(p.a) * sd * Math.random() * 4, vz: -Math.cos(p.a) * car.v * .6 - Math.sin(p.a) * sd * Math.random() * 4 }); }
+  }
+  // Der Anhänger schleudert: Rauch und Spuren von seinen hinteren Reifen, Funken und Schlag an der Mauer
+  let slam = 0;
+  function whip(dt) {
+    const t = car.tow; if (!t) return; const k = clamp((Math.abs(t.out) - .13) * 3.2, 0, 1) * clamp(car.v / 12, 0, 1), h = t.psi, rx = Math.cos(h), rz = Math.sin(h), w = model.wheels, puff = Math.random() < dt * 30 * k; slam -= dt;
+    [w.length - 2, w.length - 1].forEach((i, n) => { v3.setFromMatrixPosition(w[i].st.matrixWorld); v3.y = track.at(t.b.s - 2).y + .02; if (!foe) skids.add(2 + n, k > .1 ? v3 : null, rx, rz); if (puff) puffs.emit(v3.x, v3.y + .2, v3.z, { size: .5 + Math.random() * .3, grow: wet ? 1.2 : 2.2, max: wet ? .45 : .8, vx: Math.sin(car.phi) * car.v * .25 + (Math.random() - .5) * 2, vz: -Math.cos(car.phi) * car.v * .25 + (Math.random() - .5) * 2 }); });
+    if (!t.touch || car.v < 8) return; const tail = car.spec.tow.tail, p = track.at(Math.max(0, t.b.s - tail / 2)), hard = slam < 0; if (hard) { snd.hit(620, .22, .55); shake = Math.max(shake, .3); } slam = .5;
+    for (let i = 0; i < (hard ? 14 : 2); i++) puffs.emit(p.x + Math.cos(p.a) * t.touch * (HALF_W - .1), p.y + .6 + Math.random() * .8, p.z + Math.sin(p.a) * t.touch * (HALF_W - .1), { size: .07 + Math.random() * .08, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 3, max: .5, vx: Math.sin(p.a) * car.v * .6 - Math.cos(p.a) * t.touch * Math.random() * 4, vz: -Math.cos(p.a) * car.v * .6 - Math.sin(p.a) * t.touch * Math.random() * 4 });
   }
   // Der Gegner: Rauch, Reifenspuren, Rücklichtbahnen, Funken beim Rempeln
   function foeFx(dt) {
