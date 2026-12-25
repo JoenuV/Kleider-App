@@ -334,7 +334,8 @@ function boot() {
   function cash() { run.over = true; const pts = Math.round(run.chain * run.mult); run.score += pts; run.bestChain = Math.max(run.bestChain, pts); run.chain = 0; }
   // Endlos: beim Pausieren schon sichern (die App kann jederzeit geschlossen werden), beim Verlassen samt laufender Kette
   const stash = () => { if (free && !run.over && run.score > 0) book(); };
-  const leave = () => { if (free && mode === 'pause' && !run.over) { cash(); if (run.score > 0) book(); } };
+  // Aussteigen mitten in der Fahrt: die Punkte bis hierher zählen, nur ein Rennen verfällt
+  const leave = () => { if (!duel && mode === 'pause' && !run.over) { cash(); if (run.score > 0) book(); } };
   function timeUp(broken = false) {
     way = book(); car.up = false; world.goHome(car.s); const o = CARS.map((_, i) => i).filter((i) => i !== sel && i !== MAD && !flow?.cars.some((c) => c.model === i)), a = o.splice((Math.random() * o.length) | 0, 1)[0];
     abstellen([[a, 40.5, -4.7, 0], [o[(Math.random() * o.length) | 0], 47, -4.7, 0]]); // zwei andere stehen schon am Strassenrand
@@ -358,8 +359,8 @@ function boot() {
     const rows = [[won ? 'Ahead by' : 'Behind by', my.margin.toFixed(1) + ' s'], ['Top speed', tempo(my.top)], [rec ? 'New best' : 'Best', clock(d.t)], ['Races won', d.w + ' of ' + (d.w + d.l)]];
     $('endl').innerHTML = rows.map(([a, c]) => `<div><dt>${a}</dt><dd>${c}</dd></div>`).join(''); setTimeout(() => { if (duel === my && mode === 'end') { $('count').classList.remove('on'); document.body.dataset.mode = 'end'; } }, 2600);
   }
-  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); if (!duel && !way) stash(); $('heim').hidden = !free || !!way || pause.was !== 'drive'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
-  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = go; $('sky').onclick = () => { if (!CARS[sel].ram) { skyway = true; return go(); } snd.start(); txt('artr', 'vs ' + (foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random')); txt('artf', long ? 'No timer' : RUSH + ' seconds'); document.body.dataset.panel = 'special'; }; $('back').onclick = close; for (const b of document.querySelectorAll('[data-art]')) b.onclick = () => { nuke = true; art = b.dataset.art; go(); }; $('restart').onclick = () => { leave(); go(); }; $('home').onclick = garage; $('quit').onclick = () => { leave(); garage(); }; $('heim').onclick = () => { snd.start(); cash(); pause(false); }; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
+  function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); if (!duel && !way) stash(); $('heim').hidden = !!duel || !!way || pause.was !== 'drive'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
+  $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = go; $('sky').onclick = () => { if (!CARS[sel].ram) { skyway = true; return go(); } snd.start(); txt('artr', 'vs ' + (foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random')); txt('artf', long ? 'No timer' : RUSH + ' seconds'); document.body.dataset.panel = 'special'; }; $('back').onclick = close; for (const b of document.querySelectorAll('[data-art]')) b.onclick = () => { nuke = true; art = b.dataset.art; go(); }; $('restart').onclick = () => { leave(); go(); }; $('home').onclick = $('out').onclick = garage; $('quit').onclick = () => { leave(); garage(); }; $('heim').onclick = () => { snd.start(); cash(); pause(false); }; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
   // Einstellungen: alles an einem Ort, erreichbar aus Garage, Pause und Ergebnis
   let tip = '';
   function options() {
