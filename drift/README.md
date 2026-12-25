@@ -23,9 +23,11 @@ New (`free`): Solange Drift gedrückt ist, gibt der Daumen den Winkel stufenlos 
 
 Lenker loslassen bei New (`glide`): Das Auto behält den Winkel und rutscht der Strasse nach, auf der Geraden schnurgerade. In längeren Kurven trägt es einen dabei hinaus. Gibt etwas weniger Punkte je Meter.
 
-Spin (Taste E, `twirl` in `src/physics.js`): Antippen dreht das Auto einmal ganz herum (360 Grad). Halten lässt es bei 180 Grad rückwärts rutschen, beim Loslassen dreht es fertig. `spin` ist der Drehwinkel, `head(c)` die Richtung der Nase. Braucht rund 40 km/h, der MadTruck kann es wegen des Anhängers nicht.
+Spin (`twirl` in `src/physics.js`): ohne Drift den Lenker abrupt von einem Anschlag zum anderen reissen (höchstens `RIP` = 0,2 s) dreht das Auto einmal ganz herum (360 Grad). Wer den Lenker dort hält, rutscht bei 180 Grad rückwärts, beim Loslassen dreht es fertig. Kommt gleich nach dem Reissen Drift dazu, war es nur Schwung und der Spin bricht ab. Die Geste zählt nur mit Daumen oder Maus (`input.thumb`), auf der Tastatur ist es die Taste E. `spin` ist der Drehwinkel, `head(c)` die Richtung der Nase. Braucht rund 40 km/h, der MadTruck kann es wegen des Anhängers nicht.
 
 Der DeLorean (`src/delo.js`) schwebt: `pop` hebt ihn beim Losfahren an und klappt die Räder waagrecht, beim Parkieren am Schluss und im dichten Verkehr von «FuryRumble» steht er auf den Rädern. Regen macht ihm nichts aus. Ab 88 Meilen pro Stunde (142 km/h) zieht er kurz zwei Feuerspuren (`flux` in `src/main.js`).
+
+Skyway (`src/sky.js`): geheimes Level, nur in der Garage beim DeLorean (Knopf «???» neben «Start run», nach der ersten Fahrt «Skyway»). Die ersten 500 m (`TAKE`) fährt er auf Rädern durch die Stadt, dann hebt er ab und fliegt über den Wolken. Die Knoten von `SkyTrack` bleiben am Boden, `lift(s)` ist die Höhe der Flugbahn. In der Luft gibt es keine Mauern und keinen Schaden, Daumen hoch und runter (Pfeiltasten) ändert die Höhe (`soar` in `src/physics.js`), Ringe geben Punkte (100, 200, ... bis 1000 am Stück). Kein Zeitlimit: Pause, «Drive home» geht im Sturzflug zurück in die Stadt zur Garage. Eigener Rekord (`-sky`).
 
 Classic (`fixed`): Der Lenker wählt nur die Seite, das Auto stellt sich von selbst voll quer. Wer ihn in einem Zug hinüberzieht, schwingt das Heck herum (`sweep`, `flick`). Leicht gegenlenken, oder auf der Geraden loslassen, hält den Drift gerade. Voller Gegeneinschlag dreht ihn um.
 

@@ -41,7 +41,7 @@ export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, da
 export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
   const p = track.at(s);
   return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0 });
+    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0 });
 }
 // Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
 export function hitch(c) {
@@ -99,7 +99,7 @@ function free(c, input, dt, w) {
   // und nach einem Umschwung (sway) schwingt fast nur die Karosserie, der Weg folgt der Strasse
   c.sway = c.drift ? ease(c.sway, Math.min(1, c.manji / 0.6), 8, dt) : 0;
   const sway = c.sway, away = c.drift ? ramp(0, 0.35, -s * Math.sign(c.k)) * (1 - even) : 0, soft = Math.max(even, away);
-  const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip;
+  const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip * (1 + 1.4 * c.air);
   const lat = wide + (s * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
@@ -136,7 +136,7 @@ function fixed(c, input, dt, w, swipe) {
   // Kurvenfahrt: im Griff schiebt das Auto bei Tempo über die Vorderräder
   // Beim Hin und Her (sway 0..1) schwingt nur die Karosserie, der Weg folgt der Strasse und pendelt leicht mit dem Lenker
   c.side = c.drift ? ease(c.side, c.drift, 7, dt) : 0; c.sway = c.drift ? ease(c.sway, Math.max(Math.min(1, c.manji / 0.45), c.sweep * (1 - ramp(0, 0.6, into))), 10, dt) : 0;
-  const sway = c.sway, wide = c.drift ? spec.slide * (0.52 * c.side + 0.48 * c.steer) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip;
+  const sway = c.sway, wide = c.drift ? spec.slide * (0.52 * c.side + 0.48 * c.steer) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip * (1 + 1.4 * c.air);
   const lat = wide + (c.steer * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
@@ -145,15 +145,22 @@ function fixed(c, input, dt, w, swipe) {
   if (c.drift && c.glide > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.03, -0.1, 0.1); c.phi += (q.a + d - c.phi) * Math.min(1, c.glide * (1 - sway) * (0.6 + 4.9 * even) * dt); }
 }
 
-// Pirouette: antippen dreht einmal ganz herum (360). Wer die Taste hält, bleibt bei 180 Grad stehen und rutscht rückwärts,
-// beim Loslassen dreht das Auto fertig. Mit Anhänger geht das nicht
+// Pirouette: ohne Drift den Lenker abrupt von einem Anschlag zum anderen reissen dreht das Auto einmal ganz herum (360). Wer den Lenker
+// dort hält, bleibt bei 180 Grad stehen und rutscht rückwärts, beim Loslassen dreht das Auto fertig. Mit Anhänger geht das nicht.
+// Zählt nur mit dem Daumen oder der Maus (input.thumb), Tasten springen immer. Taste E löst es dort direkt aus
+const RIP = 0.2; // so viele Sekunden darf der Weg von Anschlag zu Anschlag höchstens dauern
 const TAU = Math.PI * 2;
 function twirl(c, input, dt) {
-  c.spun = 0; const press = !!input.spin, fresh = press && !c.pressed; c.pressed = press;
+  c.spun = 0; const u = input.steer; let rip = 0; c.wayL = u < -0.75 ? 0 : c.wayL + dt; c.wayR = u > 0.75 ? 0 : c.wayR + dt;
+  if (input.thumb && !input.drift && !c.spin && ((u > 0.75 && c.wayL < RIP) || (u < -0.75 && c.wayR < RIP))) { rip = Math.sign(u); c.wayL = c.wayR = 9; }
+  if (rip) c.whip = rip; else if (u * c.whip < 0.55) c.whip = 0;
+  const press = !!input.spin || !!c.whip, fresh = press && !c.pressed; c.pressed = press;
   if (!c.spin) {
     if (!fresh || c.spec.tow || c.v < 11 || c.pit || c.rest) return;
-    c.whirl = (c.drift || Math.sign(c.steer) || 1) * 0.5; c.back = 0; c.halfway = c.foul = false;
+    c.whirl = (c.whip || c.drift || Math.sign(c.steer) || 1) * 0.5; c.back = c.spinT = 0; c.halfway = c.foul = c.undo = false;
   }
+  c.spinT += dt; if (input.drift && c.spinT < 0.2) c.undo = true; // gleich darauf Drift gedrückt: es war nur der Schwung in die Kurve
+  if (c.undo) { c.whirl = 0; c.spin = ease(c.spin, 0, 9, dt); if (Math.abs(c.spin) < 0.01) c.spin = 0; return; }
   const sg = Math.sign(c.spin) || Math.sign(c.whirl) || 1, at = Math.abs(c.spin), stay = press && c.v > 6 && at < Math.PI + 0.3 && !c.pit, err = (stay ? Math.PI : TAU) - at;
   c.whirl = ease(c.whirl, sg * Math.min(9, err * 6 + (stay ? 0 : 0.4)), at < 1.5 ? 11 : 24, dt); c.spin += c.whirl * dt; if (c.hit) c.foul = true;
   if (stay && err < 0.2) { c.back += dt; if (c.back > 0.25 && !c.halfway) { c.halfway = true; if (!c.foul) c.spun = 180; } }
@@ -179,10 +186,20 @@ function park(c, dt) {
   if (c.v < 0.3) { c.v = 0; c.served = Math.floor(c.s / SCENE); c.pit = 0; c.rest = 1; }
 }
 
+// Himmel-Level (track.fly): in der Luft gibt es keine Mauern, die Bahn hält das Auto weich zwischen den Lichterketten.
+// air 0..1 = wie frei es fliegt, alt = Höhe über der Bahn (input.lift: Daumen hoch oder runter)
+const LANE_FLY = 11;
+function soar(c, input, p, dt) {
+  const up = c.track.lift(c.s); c.air = ramp(0.3, 6, up); const wide = 3.6 + (LANE_FLY - 3.6) * ramp(20, 45, up), room = 5.6 * ramp(60, 95, up);
+  c.climb = ease(c.climb, clamp(input.lift ?? 0, -1, 1) * 9.5, 5, dt); const to = c.alt + c.climb * dt; c.alt = clamp(to, -room, room); if (c.alt !== to) c.climb = 0;
+  if (!c.air) return; const over = Math.abs(c.d) - (wide - 2.5); if (over > 0) { const sg = Math.sign(c.d), k = Math.min(1, over / 2.5); if ((c.phi - p.a) * sg > -0.12) c.phi += (p.a - sg * 0.12 - c.phi) * Math.min(1, (2 + 14 * k * k) * dt); }
+  const out = Math.abs(c.d) - wide; if (out > 0) { const m = Math.sign(c.d) * out * Math.min(1, 9 * dt); c.x -= Math.cos(p.a) * m; c.z -= Math.sin(p.a) * m; c.d -= m; }
+}
+
 export function step(c, input, dt) {
   const { spec, track } = c;
   const w = 1 + (spec.wet - 1) * c.wet; // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
-  const s0 = c.steer; c.steer = ease(c.steer, clamp(input.steer, -1, 1), 11, dt); const swipe = (c.steer - s0) / dt;
+  const s0 = c.steer; c.steer = ease(c.steer, c.spin && !c.undo ? 0 : clamp(input.steer, -1, 1), 11, dt); const swipe = (c.steer - s0) / dt;
   c.hit = 0; c.flick = 0;
   c.braking = !!input.brake; twirl(c, input, dt);
   // Auf dem Rastplatz bis zum Stillstand gebremst: das Auto bleibt geparkt, bis man nach dem Loslassen wieder lenkt oder Drift drückt
@@ -208,7 +225,7 @@ export function step(c, input, dt) {
 
     // Längsdynamik
     c.boost = Math.max(0, c.boost - dt);
-    const top = c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0);
+    const top = (c.drift ? spec.top * 0.74 : spec.top + (c.boost > 0 ? 5 : 0)) + 8 * c.air;
     let a = spec.acc * (c.boost > 0 ? 1.7 : 1) * (1 - (c.v / top) ** 2);
     if (c.drift) a = Math.max(a, -5) - 1.2;
     if (c.spin) a = Math.min(a, 0) - 5; // quer und rückwärts kostet Tempo
@@ -232,7 +249,8 @@ export function step(c, input, dt) {
     c.gap = over ? 0 : Math.min(WALL - e.right, -e.out);
     if (over) { c.x -= Math.cos(p.a) * over; c.z -= Math.sin(p.a) * over; c.d -= over; c.touch = Math.sign(over); c.touchAt = over > 0 ? e.rightAt : e.outAt; }
   };
-  push();
+  if (track.fly) soar(c, input, p, dt);
+  if (c.air > 0.02) c.gap = 9; else push();
   if (c.touch) {
     const at = c.s + c.touchAt, along = p.a + (c.touch < 0 ? Math.atan((track.bay(at - 1) - track.bay(at + 1)) / 2) : 0), rel = c.phi - along; // Richtung der Wand, am Rastplatz steht sie schräg
     if (rel * c.touch > 0) {
@@ -243,7 +261,7 @@ export function step(c, input, dt) {
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
-  c.k = p.k; c.y = p.y; tow(c, dt); if (c.braking && c.v < 0.3 && c.d < -HALF_W - 1 && track.bay(c.s) > 3) c.rest = 1;
+  c.k = p.k; c.y = p.y + c.alt; tow(c, dt); if (c.braking && c.v < 0.3 && c.d < -HALF_W - 1 && track.bay(c.s) > 3) c.rest = 1;
 }
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage

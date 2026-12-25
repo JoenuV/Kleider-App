@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
+import { SkyTrack, TAKE } from '../src/sky.js';
 import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
@@ -298,4 +299,34 @@ test('Spin: antippen dreht 360, halten rutscht bei 180 rückwärts, danach steht
     if (spec.tow) { assert.equal(far, 0, 'Sattelzug dreht'); continue; }
     assert.equal(got, want, spec.id); assert.equal(c.spin, 0); assert.ok(events.includes('spin')); assert.equal(run.spun, want); assert.ok(want === 180 ? back > 60 : back < 30, spec.id + ' ' + back); assert.ok(run.score + run.chain + (run.banked ?? 0) > 100, spec.id + ' keine Punkte');
   }
+});
+
+test('Spin durch abruptes Lenken: von Anschlag zu Anschlag ohne Drift, sonst nie', () => {
+  const run = (spec, inp, s = 1.2) => { const t = Track.street(), c = newCar(t, spec, false, 0); c.v = 28; let far = 0, end = 0; for (let i = 0; i < s * 120; i++) { step(c, { steer: 0, drift: false, brake: false, thumb: true, ...inp(i / 120) }, 1 / 120); far = Math.max(far, Math.abs(c.spin)); end ||= c.spun; } return { far, end, spin: c.spin, d: c.d }; };
+  const rip = (gap, hold, g = 1) => (t) => ({ steer: t < .15 ? -g : t < .15 + gap ? 0 : t < .15 + gap + hold ? g : 0 });
+  for (const spec of CARS) {
+    const quick = run(spec, rip(.08, .1)); if (spec.tow) { assert.equal(quick.far, 0); continue; }
+    assert.equal(quick.end, 360, spec.id); assert.equal(run(spec, rip(.08, .1, -1)).end, 360, spec.id + ' links'); assert.ok(Math.abs(quick.d) < 3.2);
+    const held = run(spec, rip(.08, 9), 1); assert.ok(Math.abs(Math.abs(held.spin) - Math.PI) < .3, spec.id + ' ' + held.spin);
+    assert.equal(run(spec, rip(.35, .3)).far, 0, 'langsam'); assert.equal(run(spec, (t) => ({ steer: Math.sin(t * 7) })).far, 0, 'weiches Hin und Her');
+    assert.equal(run(spec, (t) => ({ ...rip(.08, .3)(t), drift: true })).far, 0, 'im Drift'); assert.equal(run(spec, (t) => ({ ...rip(.08, .3)(t), thumb: false })).far, 0, 'Tasten und Bots');
+    const late = run(spec, (t) => ({ ...rip(.05, .6)(t), drift: t > .32 })); assert.equal(late.end, 0, 'Schwung in die Kurve'); assert.equal(late.spin, 0); assert.ok(late.far < 1.2, spec.id + ' ' + late.far);
+  }
+});
+
+test('Skyway: 500 m Strasse, dann Flug ohne Mauern, Heimweg landet in der Stadt', () => {
+  const spec = CARS.find((c) => c.id === 'delo');
+  for (const seed of [3, 44, 901]) for (const wild of [0, 1]) {
+    const T = new SkyTrack(seed), c = newCar(T, spec, false, 0), bot = makeBot(1); let hit = 0, wide = 0, jump = 0, y = T.at(0).y, home = false, i = 0;
+    assert.equal(T.lift(TAKE), 0); assert.ok(T.lift(TAKE + 200) > 10); assert.ok(T.lift(TAKE + 520) > 90);
+    for (; i < 120 * 150; i++) {
+      T.ensure(c.s + 900); const u = wild && c.air > .5 ? { steer: Math.sin(i / 300) > 0 ? 1 : -1, drift: i % 700 < 200, lift: Math.sign(Math.sin(i / 170)), thumb: true } : bot(c); step(c, u, 1 / 120); if (c.air > .05) hit = Math.max(hit, c.hit);
+      wide = Math.max(wide, Math.abs(c.d)); const h = T.at(c.s).y + c.alt; jump = Math.max(jump, Math.abs(h - y)); y = h; if (c.s < TAKE) assert.equal(c.air, 0);
+      if (!home && c.s > 2600) { home = true; T.goHome(Math.ceil((c.s + 420) / 60) * 60, c.s); } if (home && c.s > T.home - 20) break;
+    }
+    assert.ok(home && c.s > T.home - 21, 'kommt an: ' + c.s); assert.equal(T.lift(c.s), 0); assert.equal(hit, 0); assert.ok(wide < 12.5, 'Bahn ' + wide); assert.ok(jump < .6, 'Sprung ' + jump); assert.equal(c.harm, 0, 'Schaden ' + c.harm);
+  }
+  const T = new SkyTrack(5); T.ensure(900); T.goHome(900, 300); for (let s = 0; s < 1300; s += 10) assert.equal(T.lift(s), 0);
+  for (let k = 0; k < 60; k++) { const q = T.ring(k); assert.ok(Math.abs(q.d) < 8.5 && Math.abs(q.h) < 5.6); }
+  assert.ok(!PLACES.includes('himmel'));
 });

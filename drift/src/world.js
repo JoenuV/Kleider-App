@@ -8,6 +8,7 @@ import { buildHill } from './hill.js';
 import { GATE } from './physics.js';
 import { ZONE } from './biome.js';
 import { floraTex, cellUv, crown } from './flora.js';
+import { buildSky, skyMats } from './sky.js';
 
 const SEG = 30; // Knoten je Abschnitt
 export const BACK = 330; // Sichtweite nach hinten, wenn die Kamera das Auto von vorn zeigt
@@ -55,16 +56,18 @@ export class World {
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
-  goHome() { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP); this.paint(); }
+  goHome(s) { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
   paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex()); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0), scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
+    if (T.fly) { this.m.city ??= cityMat(cityTex()); this.air ??= skyMats(spriteMat); }
+    if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
       this.m.city ??= cityMat(cityTex()); const city = new Buf(), G = new THREE.Group(); const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
       if (shop) { const own = new Buf(); buildShop(T, { solid, city: own, spr }); G.add(own.mesh(this.m.shop), spr.mesh(this.m.sprite)); }
-      G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); return G;
+      G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }
     // Gelände: Querschnitt je Knoten, an den Grenzen gehen die Landschaften ineinander über
     const prof = Array.from({ length: SEG + 1 }, (_, i) => T.profile(i === SEG ? S0 + SEG * STEP - .01 : S0 + i * STEP)), lerp = (a, b, t) => a + (b - a) * t;

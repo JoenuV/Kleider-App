@@ -37,13 +37,14 @@ export class Track {
   bay(s) {
     const k = Math.floor(s / SCENE); if (k < 2) return 0; let q = this.lay; if (q?.k !== k) { const e = this.scene(k); q = { k, on: e === 'rast' || e === 'tank' }; if (this.length >= (k + 1) * SCENE) this.lay = q; } return q.on ? bay(s - k * SCENE) : 0;
   }
-  profile(s) { return profile((q) => this.biome(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
+  land(s) { return this.biome(s); } // Querschnitt neben der Strasse
+  profile(s) { return profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
   push(k) {
     const n = this.nodes[this.nodes.length - 1];
     const a = n.a + k * STEP, m = n.a + (k * STEP) / 2;
     const s = this.nodes.length * STEP;
-    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120), g = profile((q) => this.biome(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
+    const flat = this.level === undefined ? 1 : Math.max(0, 1 - (s - this.level) / 120), g = profile((q) => this.land(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
     const want = (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g, o = this.nodes[this.nodes.length - 2], last = o ? (n.y - o.y) / STEP : want;
     const grade = Math.min(last + 0.003, Math.max(last - 0.003, want)); // das Gefälle ändert sich immer weich
     this.nodes.push({ x: n.x + Math.sin(m) * STEP, y: n.y + grade * STEP, z: n.z - Math.cos(m) * STEP, a, k });
@@ -86,7 +87,7 @@ export class Track {
   goHome(from) {
     this.lay = null; for (const [z, k] of this.stations ?? []) if (k * SCENE >= from - SCENE) this.stations.set(z, null);     this.nodes.length = from / STEP + 1; this.corners = this.corners.filter((c) => c.s < from - 4); for (const c of this.corners) c.end = Math.min(c.end, from + 18);
     const k = this.nodes[this.nodes.length - 1].k; this.level = from; for (let i = 1; i <= 9; i++) this.push(k * (1 - i / 9)); this.heading = this.nodes[this.nodes.length - 1].a;
-    this.city = from + 120; this.straight(this.city + 30 - this.length); this.arc(170, 0.3, this.heading > 0 ? -1 : 1);
+    this.city = from + 120; this.straight(this.city + 30 - this.length); this.arc(this.fly ? 340 : 170, 0.3, this.heading > 0 ? -1 : 1);
     this.home = this.city + 240; this.straight(this.home + 480 - this.length);
   }
   // Die Strasse vor dem Laden, gerade und flach, für den Garage-Bildschirm
