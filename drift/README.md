@@ -17,9 +17,17 @@ Vier Spielarten: «Drift run» (Zeittore und Punkte; nach Ablauf der Zeit geht e
 
 «FuryRumble» (`src/rumble.js` Logik, `src/crowd.js` Zeichnen): volle Strasse mit bis zu 28 Autos zum Wegrammen, 90 Sekunden oder endlos. Die Auswahl setzt den MadTruck (`src/mad.js`, `ram` und `tow` in `CARS`), andere Autos gehen auch, nehmen aber Schaden. Treffer kurz hintereinander zählen bis x10. Der Anhänger hängt an der Kupplung und schleudert in Kurven gefedert nach aussen (`tow` in `src/physics.js`) und parkt am Schluss am Strassenrand (`Halt` in `src/shop.js`). Der MadTruck räumt auch im normalen Gegenverkehr ab und fährt selbst nie als Verkehr mit.
 
-Freier Drift (`src/physics.js`): Solange Drift gedrückt ist, gibt der Daumen den Winkel stufenlos vor, von ganz links bis ganz rechts. Die Seite wechselt von selbst, sobald der Lenker über die Mitte geht. Das Heck ist träge wie ein Pendel (`turn`, `aim`), darum springt nichts. In die Kurve hinein zieht das Auto wie gewohnt (`pull`, Umkehrung `lock` für die Fahrer am Computer). Auf der Geraden und gegen die Kurve schiebt es nur sanft zur Seite (`soft`), nach einem Umschwung folgt der Weg 1.7 s lang der Strasse (`sway`, `manji`). Jeder weitere Umschwung in Folge (`flick`) zählt mehr Punkte. In der ersten Sekunde eines Drifts nähert sich das Auto der Mauer innen nur weich.
+Fahrart unter «Settings / Drift» (`free` und `fixed` in `src/physics.js`, `c.fixed` am Auto des Spielers, Gegner fahren immer frei):
 
-Lenker loslassen (`glide`): Das Auto behält den Winkel und rutscht der Strasse nach, auf der Geraden schnurgerade. In längeren Kurven trägt es einen dabei hinaus. Gibt etwas weniger Punkte je Meter.
+Free: Solange Drift gedrückt ist, gibt der Daumen den Winkel stufenlos vor, von ganz links bis ganz rechts. Die Seite wechselt von selbst, sobald der Lenker über die Mitte geht. Das Heck ist träge wie ein Pendel (`turn`, `aim`), darum springt nichts. In die Kurve hinein zieht das Auto wie gewohnt (`pull`, Umkehrung `lock` für die Fahrer am Computer). Auf der Geraden und gegen die Kurve schiebt es nur sanft zur Seite (`soft`), nach einem Umschwung folgt der Weg 1.7 s lang der Strasse (`sway`, `manji`). Jeder weitere Umschwung in Folge (`flick`) zählt mehr Punkte. In der ersten Sekunde eines Drifts nähert sich das Auto der Mauer innen nur weich.
+
+Lenker loslassen bei Free (`glide`): Das Auto behält den Winkel und rutscht der Strasse nach, auf der Geraden schnurgerade. In längeren Kurven trägt es einen dabei hinaus. Gibt etwas weniger Punkte je Meter.
+
+Spin (Taste E, `twirl` in `src/physics.js`): Antippen dreht das Auto einmal ganz herum (360 Grad). Halten lässt es bei 180 Grad rückwärts rutschen, beim Loslassen dreht es fertig. `spin` ist der Drehwinkel, `head(c)` die Richtung der Nase. Braucht rund 40 km/h, der MadTruck kann es wegen des Anhängers nicht.
+
+Der DeLorean (`src/delo.js`) schwebt: `pop` hebt ihn beim Losfahren an und klappt die Räder waagrecht, beim Parkieren am Schluss und im dichten Verkehr von «FuryRumble» steht er auf den Rädern. Regen macht ihm nichts aus. Ab 88 Meilen pro Stunde (142 km/h) zieht er kurz zwei Feuerspuren (`flux` in `src/main.js`).
+
+Fixed: Der Lenker wählt nur die Seite, das Auto stellt sich von selbst voll quer. Wer ihn in einem Zug hinüberzieht, schwingt das Heck herum (`sweep`, `flick`). Leicht gegenlenken, oder auf der Geraden loslassen, hält den Drift gerade. Voller Gegeneinschlag dreht ihn um.
 
 Explosionen (`fireball`, `Brands` in `src/fx.js`): Blitz, Druckwelle, Feuerball, Feuersäule, schwarzer Rauch und brennende Trümmer. Die Teilchen sind kleine Flächen statt Punkte, weil das iPhone grosse Punkte abschneidet. Im Countdown schalten sich die Scheinwerfer richtig ein (`Flare`), der Schein sitzt in der Mitte der Lampen (`m.lens` in `src/car.js`).
 
@@ -28,6 +36,8 @@ Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reis
 Am Berg (`src/hill.js`) kann jeder 60-m-Abschnitt eine Szene haben: Weiler, Hof mit rot-weissen Tonnen, Rastplatz mit Teehaus, Steinschlag-Galerie oder Schrein (`hill`, `HILL` in `src/biome.js`). Dazu kommen Strommasten und in manchen Kurven erfundene Werbetafeln. Die Häuser kommen aus demselben Bausatz wie in der Vorstadt (`kit` in `src/suburb.js`).
 
 Rastplatz (Berg) und Tankstelle (Vorstadt) liegen links und haben eine echte Einfahrt: `bay` in `src/biome.js` sagt, wie weit die Leitplanke dort zurückweicht, `Track.bay(s)` gibt es an Physik und Kulisse weiter. Wer auf dem Platz bis zum Stillstand bremst, parkt (`rest` in `src/physics.js`): die Uhr steht, an der Tankstelle wird das Auto in höchstens 3.5 s repariert. Lenken oder Drift fährt weiter. Beide kommen nur, wo die Strasse fast gerade ist, davor steht ein Schild.
+
+An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und `park` in `src/physics.js`): Wer auf den Platz fährt oder kurz davor ohne Drift nach links zieht, wird an der Leitplanke vorbei hineingeführt und steht am Schluss gerade vor den Zapfsäulen.
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 

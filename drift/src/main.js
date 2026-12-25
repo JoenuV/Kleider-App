@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
-import { CARS, FLEET, MAD, LONG, START, newCar, hitch, step, newRun, score, harm, SMOKE, GATE } from './physics.js';
+import { CARS, FLEET, MAD, LONG, START, newCar, hitch, step, head, newRun, score, harm, SMOKE, GATE } from './physics.js';
 import { U } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, PLACES } from './biome.js';
@@ -49,6 +49,7 @@ function boot() {
   let weather = SKIES.includes(store.get('wetter')) ? store.get('wetter') : 'zufall', rains = () => false, pour = false, rainK = 0;
   // Gegenverkehr: nur im Drift-Lauf, vier Stufen (früher nur an und aus). flow = Verkehr, jedes Auto darin kennt sein Modell
   let busy = store.get('verkehr', 'low'), flow = null; if (busy === false) busy = 'off'; if (!(busy in LEVELS)) busy = 'low';
+  let fixed = store.get('drift', 'frei') === 'fest'; // Fahrart: frei = Daumen gibt den Winkel vor, fest = nur die Seite
   let words = store.get('texte', true); // eingeblendete Texte beim Fahren
   const want = { vs, free, fury, weather, place }; // gewählt in den Einstellungen, gilt ab dem nächsten Start
   const beams = Array.from({ length: MOST }, headlight), glows = beams.map(() => new Glow()), dark = () => { for (const g of glows) g.o.visible = false; $('warn').classList.remove('on'); }; for (const b of beams) scene.add(b); for (const g of glows) scene.add(g.o);
@@ -67,7 +68,7 @@ function boot() {
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
     if (swap) { sel = MAD; swap = false; } vs = want.vs; fury = want.fury; free = want.free && !vs; crowd.clear(); bursts.clear(); brands.clear(); if (fury) crowd.warm(); weather = want.weather; place = want.place; seen = ''; rains = forecast(seed, mode === 'garage' && weather === 'zufall' ? 'klar' : weather); pour = rains(6); rainK = +pour; wet = pour; burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
-    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race, place); track.free = free || fury; foeI = race ? rival() : -1; const at = CARS[sel].tow || CARS[foeI]?.tow ? LONG : START; car = newCar(track, { ...CARS[sel] }, wet, -LANE, at); puffT = 0; smoking = wreck = false; run = newRun(wet, free); if (fury && !free) { run.time = RUSH; run.gate = Infinity; } foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; flow = race || inn || fury ? null : new Traffic(track, busy); mob = inn || race || !(fury || CARS[sel].ram) ? null : new Mob(track, KINDS.map((i) => CARS[i] ?? FLEET[i - CARS.length]), fury); abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beams.forEach((b, i) => (b.visible = race && !i));
+    const inn = mode === 'garage', race = vs && !inn, same = inn && home.track && world.track === home.track; track = inn ? (home.track ??= Track.street()) : new Track(seed, race, place); track.free = free || fury; foeI = race ? rival() : -1; const at = CARS[sel].tow || CARS[foeI]?.tow ? LONG : START; car = newCar(track, { ...CARS[sel] }, wet, -LANE, at); car.fixed = fixed; car.valet = true; document.body.classList.toggle('rig', !!car.tow); puffT = 0; smoking = wreck = false; run = newRun(wet, free); if (fury && !free) { run.time = RUSH; run.gate = Infinity; } foe = duel = foeM = way = park = null; orbE = panE = 0; lit = 1; flow = race || inn || fury ? null : new Traffic(track, busy); mob = inn || race || !(fury || CARS[sel].ram) ? null : new Mob(track, KINDS.map((i) => CARS[i] ?? FLEET[i - CARS.length]), fury); abstellen(inn ? [[sel ? 0 : 1, BAY, DEEP, Math.PI / 2]] : []); beams.forEach((b, i) => (b.visible = race && !i));
     if (race) { foe = newCar(track, rivalSpec(CARS[foeI], CARS[sel], .925 + Math.random() * .03), wet, LANE, at); foeM = models[foeI]; foeM.k = rainK; duel = new Duel(car, foe); } rainy(0);
     if (!same) world.reset(track, inn ? track.home + SHOW : 0); if (mob && fury) { track.ensure(500); mob.start(car.s); } trails.forEach((t) => t.clear()); skids.clear(); ink.clear(); cama = 0; roll = 0; boosted = false; air(99); pose(0); hud();
   }
@@ -97,18 +98,18 @@ function boot() {
     glim = mode === 'count' ? glimmer(3 - count) : 1; U.uOn.value = lit * glim; popK += ((lit < .5 ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); stellen(car, model, dt); if (foe) { stellen(foe, foeM, dt); throwBeam(0, foeM); if (mode === 'count') beams[0].visible = glim > .5; } dazzle();
     if (flow) beams.forEach((b, i) => { const c = flow.cars[i]; b.visible = !!c && !c.crashed; if (c) { stellen(c, models[c.model], dt); throwBeam(i, models[c.model]); } });
     if (mob) crowd.update(mob.cars, track, cam.position);
-    const p = track.at(car.s), g = (track.at(car.s + 2).y - p.y) / 2, h = car.phi + car.beta;
+    const p = track.at(car.s), g = (track.at(car.s + 2).y - p.y) / 2, h = head(car);
     U.uCar.value.set(car.x, p.y, car.z); U.uF.value.set(Math.sin(h), g, -Math.cos(h)); U.uR.value.set(Math.cos(h), 0, Math.sin(h)); U.uBrake.value += ((car.braking ? 1 : 0) - U.uBrake.value) * .3;
   }
   // Licht einschalten im Countdown: zuerst dunkel, die Klappen gehen auf, dann springt das Licht an, blendet kurz und beruhigt sich
   const ON = .5, glimmer = (t) => (t < ON ? 0 : Math.min(1, (t - ON) / .07) * (1 + .75 * Math.exp(-(t - ON) * 6.5)));
   function dazzle() { // Schein in der Linse, nur solange die Kamera von vorn ins Licht schaut
     const l = []; if (mode === 'count' && glim > .02) for (const [c, m] of [[car, model], ...(foe ? [[foe, foeM]] : [])]) for (const { o, c: q } of m.lens) {
-      const p = o.localToWorld(q.clone()), h = c.phi + c.beta, dx = cam.position.x - p.x, dz = cam.position.z - p.z, f = clamp(((Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) - .1) / .7, 0, 1); if (f > 0) l.push([p, f * glim * (ink.calm ? .6 : 1)]); } flare.set(l);
+      const p = o.localToWorld(q.clone()), h = head(c), dx = cam.position.x - p.x, dz = cam.position.z - p.z, f = clamp(((Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) - .1) / .7, 0, 1); if (f > 0) l.push([p, f * glim * (ink.calm ? .6 : 1)]); } flare.set(l);
   }
   function throwBeam(i, m) { beams[i].matrix.copy(m.root.matrixWorld); beams[i].matrixWorldNeedsUpdate = true; }
   function stellen(c, m, dt) { // ein Auto auf die Strasse stellen
-    const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = c.phi + c.beta, r = m.root;
+    const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = head(c), r = m.root;
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)), -h, 0);
     m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012, -.1, .1); m.body.rotation.x = (c.braking ? -.025 : .008) + launch * .035; if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
     if (m.rig && c.tow) { m.rig.rotation.y = h - c.tow.psi; m.rig.rotation.z = clamp((c.tow.out ?? 0) * .16 + (c.tow.whip ?? 0) * .03, -.13, .13); } for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
@@ -179,7 +180,7 @@ function boot() {
   // Knall und Stichflamme genau dann, wenn das Gas weggeht
   const BLASTS = [[2.72, .5], [2.3, .6], [1.79, 1], [1.33, 1.25], [.82, .6], [.66, .7], [.5, .6], [.34, .8], [.18, .7]];
   function bang(k) { fire = k; snd.bang(Math.min(1, k * .75) * .55); if (!ink.calm) shake = Math.max(shake, k * .3); const s = Math.sin(car.phi), c = Math.cos(car.phi); for (const q of model.pipes) for (let i = 0; i < 5 * k; i++) { v3.set(q[0], q[1], q[2] + .1).applyMatrix4(model.body.matrixWorld); const b = 2 + Math.random() * 5, o = (Math.random() - .5) * 3; puffs.emit(v3.x, v3.y, v3.z, { size: .05 + Math.random() * .06, grow: 0, spark: 1, g: 8, vy: .5 + Math.random() * 2.2, max: .45, vx: -s * b + c * o, vz: c * b + s * o }); } }
-  function pops(k) { fire = Math.max(fire, k); snd.bang(.16 + k * .12); const s = Math.sin(car.phi), c = Math.cos(car.phi), h = car.phi + car.beta; for (const q of model.pipes) for (let i = 0; i < 3; i++) { v3.set(q[0], q[1], q[2] + .1).applyMatrix4(model.body.matrixWorld); const b = 2 + Math.random() * 4; puffs.emit(v3.x, v3.y, v3.z, { size: .05 + Math.random() * .05, grow: 0, spark: 1, g: 8, vy: .5 + Math.random() * 1.6, max: .35, vx: s * car.v * .8 - Math.sin(h) * b, vz: -c * car.v * .8 + Math.cos(h) * b }); } }
+  function pops(k) { fire = Math.max(fire, k); snd.bang(.16 + k * .12); const s = Math.sin(car.phi), c = Math.cos(car.phi), h = head(car); for (const q of model.pipes) for (let i = 0; i < 3; i++) { v3.set(q[0], q[1], q[2] + .1).applyMatrix4(model.body.matrixWorld); const b = 2 + Math.random() * 4; puffs.emit(v3.x, v3.y, v3.z, { size: .05 + Math.random() * .05, grow: 0, spark: 1, g: 8, vy: .5 + Math.random() * 1.6, max: .35, vx: s * car.v * .8 - Math.sin(h) * b, vz: -c * car.v * .8 + Math.cos(h) * b }); } }
   // Rauch aus der Motorhaube: erst hell und dünn, je kaputter desto dunkler und dichter
   const motor = (m) => m.motor ?? (m.eyes ? m.eyes.slice(1) : [.69, -1.88]); // Höhe und Lage des Motors: vorne, beim Mini-Truck unter der Pritsche
   function engine(dt) {
@@ -198,15 +199,21 @@ function boot() {
     const s = Math.sin(car.phi), c = Math.cos(car.phi); for (const w of [2, 3]) { v3.setFromMatrixPosition(model.wheels[w].st.matrixWorld); const side = w === 2 ? -1 : 1, b = 2.5 + Math.random() * 3.5, o = side * (far && side === Math.sign(model.pipes[0][0]) ? .1 : .3 + Math.random() * 1.1); puffs.emit(v3.x - s * .3, v3.y - .12, v3.z + c * .3, { size: .3 + Math.random() * .25, grow: (wet ? 1.5 : 2.1) * (far ? .7 : 1), max: .5 + Math.random() * .3, vy: .5 + Math.random() * .9, vx: -s * b + c * o, vz: c * b + s * o }); }
   }
   const v3 = new THREE.Vector3();
+  // Zeitmaschine: schwebt (keine Reifenspuren, kein Reifenrauch). Bei 88 Meilen pro Stunde zieht sie kurz zwei Feuerspuren
+  const hovers = (m) => (m.root.userData.air ?? 0) > .3; let trail = 0, armed = true;
+  function flux(dt) {
+    if (car.v < 34) armed = true; else if (armed && car.v > 39.34 && mode === 'drive') { armed = false; trail = 1.3; bang(1.2); } if (trail <= 0) return; trail -= dt;
+    const s = Math.sin(head(car)), c = Math.cos(head(car)), n = Math.max(1, Math.round(car.v * dt / .45)); for (const x of [-.8, .8]) for (let i = 0; i < n; i++) { const b = 1.6 + (i + Math.random()) * .45; blaze.emit(car.x + c * x - s * b, track.at(car.s - b).y + .15, car.z + s * x + c * b, { size: .34 + Math.random() * .22, grow: -.2, max: .5 + Math.random() * .45, spark: 2, vy: .5 + Math.random() * .7 }); }
+  }
   function effects(dt) {
     engine(dt); whip(dt);
-    const h = car.phi + car.beta, rx = Math.cos(h), rz = Math.sin(h), slip = car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + (car.braking ? .3 : 0);
+    const h = head(car), rx = Math.cos(h), rz = Math.sin(h), slip = car.spin ? .8 : car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + (car.braking ? .3 : 0);
     model.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4((model.rig ?? model.body).matrixWorld); trails[i].update(v3, rx, rz, Math.min(1, lit)); });
-    const skid = launch > .25 || car.drift || (car.braking && car.v > 6 && !park); smokeT -= dt;
+    const air = hovers(model), skid = !air && (launch > .25 || car.drift || car.spin || (car.braking && car.v > 6 && !park)); smokeT -= dt; if (model.flux) flux(dt);
     [2, 3].forEach((w, i) => {
       v3.setFromMatrixPosition(model.wheels[w].st.matrixWorld); v3.y = track.at(car.s - 1.2).y + .02; skids.add(i, skid ? v3 : null, rx, rz);
       if (skid && smokeT <= 0) puffs.emit(v3.x, v3.y + .2, v3.z, { size: .45 + Math.random() * .3, grow: wet ? 1.1 : 2.1, max: wet ? .45 : .85, vx: Math.sin(car.phi) * car.v * .25 + (Math.random() - .5) * 2, vz: -Math.cos(car.phi) * car.v * .25 + (Math.random() - .5) * 2 });
-      else if (wet && car.v > 15 && smokeT <= 0) puffs.emit(v3.x, v3.y + .1, v3.z, { size: .25, grow: 1.3, max: .3, vy: 1, vx: Math.sin(car.phi) * car.v * .5, vz: -Math.cos(car.phi) * car.v * .5 });
+      else if ((wet || air) && car.v > 15 && smokeT <= 0) puffs.emit(v3.x, v3.y + .1, v3.z, { size: .25, grow: 1.3, max: .3, vy: 1, vx: Math.sin(car.phi) * car.v * .5, vz: -Math.cos(car.phi) * car.v * .5 });
     }); if (smokeT <= 0) smokeT = .035;
     if (car.touch && car.v > 8) { const p = track.at(car.s + car.touchAt), sd = car.touch, ed = HALF_W - .1 + (sd < 0 ? track.bay(car.s + car.touchAt) : 0); for (let i = 0; i < (car.hit ? 14 : 1); i++) puffs.emit(p.x + Math.cos(p.a) * sd * ed, p.y + .5, p.z + Math.sin(p.a) * sd * ed, { size: .07 + Math.random() * .07, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 3, max: .5, vx: Math.sin(p.a) * car.v * .6 - Math.cos(p.a) * sd * Math.random() * 4, vz: -Math.cos(p.a) * car.v * .6 - Math.sin(p.a) * sd * Math.random() * 4 }); }
   }
@@ -220,7 +227,7 @@ function boot() {
   }
   // Der Gegner: Rauch, Reifenspuren, Rücklichtbahnen, Funken beim Rempeln
   function foeFx(dt) {
-    const c = foe, h = c.phi + c.beta, rx = Math.cos(h), rz = Math.sin(h), slip = c.drift ? Math.abs(c.beta) : 0, lit = clamp((c.v - 14) / 22, 0, 1) * (.45 + slip) + (c.braking ? .3 : 0), skid = c.drift || launch > .25 || (c.braking && c.v > 6);
+    const c = foe, h = head(c), rx = Math.cos(h), rz = Math.sin(h), slip = c.drift ? Math.abs(c.beta) : 0, lit = clamp((c.v - 14) / 22, 0, 1) * (.45 + slip) + (c.braking ? .3 : 0), skid = !hovers(foeM) && (c.drift || launch > .25 || (c.braking && c.v > 6));
     foeM.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4((foeM.rig ?? foeM.body).matrixWorld); trails[2 + i].update(v3, rx, rz, Math.min(1, lit)); }); const puff = (foeSmoke -= dt) <= 0; if (puff) foeSmoke = .05;
     [2, 3].forEach((w) => { v3.setFromMatrixPosition(foeM.wheels[w].st.matrixWorld); v3.y = track.at(c.s - 1.2).y + .02; skids.add(w, skid ? v3 : null, rx, rz); if (skid && puff) puffs.emit(v3.x, v3.y + .2, v3.z, { size: .4 + Math.random() * .3, grow: wet ? 1.1 : 1.9, max: wet ? .4 : .7, vx: Math.sin(c.phi) * c.v * .3 + (Math.random() - .5) * 2, vz: -Math.cos(c.phi) * c.v * .3 + (Math.random() - .5) * 2 }); });
     const k = duel.bump; duel.bump = 0; if (k < .6) return; if (k > 3) harm(car, (k - 2) * .012); const y = track.at(car.s).y + .5, mx = (car.x + c.x) / 2, mz = (car.z + c.z) / 2;
@@ -247,6 +254,7 @@ function boot() {
       if (e === 'gate') { toast('+' + Math.round(run.added) + ' s'); snd.blip([660, 880, 1320]); }
       if (e === 'bank') { toast('+' + num(run.banked)); snd.blip([880, 1175], .1); }
       if (e === 'swing') swing(run.swings);
+      if (e === 'spin') { toast(run.spun + '\u00b0 spin'); snd.blip(run.spun === 360 ? [523, 784, 1047] : [523, 698], .08); }
       if (e === 'lost') toast('Chain lost');
       if (e === 'mult') { snd.blip([520 + run.mult * 90], .09); $('mult').classList.remove('pop'); void $('mult').offsetWidth; $('mult').classList.add('pop'); }
     }
@@ -270,7 +278,7 @@ function boot() {
   // Garage
   const STAT = ['Speed', 'Accel', 'Grip', 'Drift'];
   function garage() {
-    mode = 'garage'; dark(); document.body.dataset.mode = mode; document.body.classList.remove('intro', 'wait', 'goal', 'lost'); launch = burn = fire = 0; for (const id of ['count', 'fx']) $(id).classList.remove('on'); setup(store.get('strecke', 5)); const c = CARS[sel]; txt('name', c.name); document.body.classList.toggle('long', c.name.length > 8); txt('kindc', c.kind); txt('info', c.note);
+    mode = 'garage'; dark(); document.body.dataset.mode = mode; document.body.classList.remove('intro', 'wait', 'goal', 'lost'); launch = burn = fire = 0; for (const id of ['count', 'fx']) $(id).classList.remove('on'); setup(store.get('strecke', 5)); const c = CARS[sel]; txt('name', c.name); document.body.classList.toggle('long', c.name.length > 7); txt('kindc', c.kind); txt('info', c.note);
     $('stats').innerHTML = STAT.map((s, i) => `<div><span>${s}</span><b role="img" aria-label="${c.stats[i]} out of 10">${Array.from({ length: 10 }, (_, k) => `<i class="${k < c.stats[i] ? 'on' : ''}"></i>`).join('')}</b></div>`).join('');
     const b = store.get('best', {})[key()]; txt('go', vs ? 'Start race' : 'Start run'); options();
     const d = store.get('duelle', {})[key()]; if (vs) txt('best', d ? tally(d) + (d.t ? ', best time ' + clock(d.t) : '') : 'No race with this car yet'); else txt('best', b ? 'Best ' + num(b.score) + ' points, ' + (b.m / 1000).toFixed(1) + ' km' : 'No best run with this setup yet');
@@ -317,21 +325,22 @@ function boot() {
   let tip = '';
   function options() {
     const on = (id, v) => $(id).setAttribute('aria-pressed', v), off = store.get('stumm', false), r = foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random';
-    on('solo', !want.vs && !want.free && !want.fury); on('free', want.free && !want.fury); on('race', want.vs); on('fury', want.fury); on('timed', !long); on('endless', long); $('len').hidden = !want.fury; $('rival').hidden = !want.vs; $('rl').hidden = !want.vs && !want.fury; txt('rl', want.fury ? 'Length' : 'Rival'); on('dry', want.weather === 'klar'); on('wet', want.weather === 'regen'); on('mix', want.weather === 'zufall'); for (const l in LEVELS) on('t-' + l, busy === l); $('tr').hidden = $('trs').hidden = want.vs || want.fury; /* jede Art zeigt nur, was für sie gilt */ on('smooth', !px); on('pixel', px); on('words', words); on('nowords', !words); document.body.classList.toggle('still', !words); ink.mute = !words; on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); snd.mute(!off);
-    store.set('rennen', want.vs); store.set('endlos', want.free && !want.fury); store.set('rumble', want.fury); store.set('rumbleendlos', long); store.set('gegner', foeSel); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('texte', words); store.set('ort', want.place);
+    on('solo', !want.vs && !want.free && !want.fury); on('free', want.free && !want.fury); on('race', want.vs); on('fury', want.fury); on('timed', !long); on('endless', long); $('len').hidden = !want.fury; $('rival').hidden = !want.vs; $('rl').hidden = !want.vs && !want.fury; txt('rl', want.fury ? 'Length' : 'Rival'); on('dry', want.weather === 'klar'); on('wet', want.weather === 'regen'); on('mix', want.weather === 'zufall'); for (const l in LEVELS) on('t-' + l, busy === l); $('tr').hidden = $('trs').hidden = want.vs || want.fury; /* jede Art zeigt nur, was für sie gilt */ on('smooth', !px); on('pixel', px); on('dfree', !fixed); on('dfixed', fixed); car.fixed = fixed; on('words', words); on('nowords', !words); document.body.classList.toggle('still', !words); ink.mute = !words; on('loud', !off); on('mute', off); txt('rival', r); txt('place', ortName()); snd.mute(!off);
+    store.set('rennen', want.vs); store.set('endlos', want.free && !want.fury); store.set('rumble', want.fury); store.set('rumbleendlos', long); store.set('gegner', foeSel); store.set('wetter', want.weather); store.set('verkehr', busy); store.set('pixel', px); store.set('drift', fixed ? 'fest' : 'frei'); store.set('texte', words); store.set('ort', want.place);
     txt('sum', [want.fury ? 'FuryRumble, ' + (long ? 'infinite' : RUSH + ' s') : want.vs ? 'Race vs ' + r : want.free ? 'Infinite' : 'Drift run', { klar: 'Clear', regen: 'Rain', zufall: 'Changing weather' }[want.weather], ...(want.place === 'zufall' ? [] : [ortName()]), ...(px ? ['Pixel art'] : [])].map((s) => s.replaceAll(' ', '\u00a0')).join('\u00a0/ '));
     txt('tip', tip || (mode !== 'garage' && later() ? 'Your changes start with the next run.' : ''));
   }
   const later = () => want.vs !== vs || want.fury !== fury || (want.fury && want.free !== free) || (!want.vs && want.free !== free) || want.weather !== weather || want.place !== place, ortName = () => (want.place === 'zufall' ? 'Random' : BIOMES[want.place].name);
   // Hinweise zu neuen Kniffen, je drei Fahrten lang
-  const NEWS = [['tank', 'New: gas stations in the suburbs repair your car. Watch for the red sign, pull over to the left and brake to a stop.'], ['rast', 'New: you can drive into the rest area on the mountain. Watch for the blue sign, pull over to the left and brake to park.'], ['frei', 'New: free drifting. Hold Drift and your thumb sets the angle, from full left to full right. Let go of the stick and the car stays sideways.']];
-  const TIPS = { fury: 'The road is packed. Ram the cars with the MadTruck, they blow up. Hit them quickly one after another for up to x10. Only walls hurt the truck.', timed: RUSH + ' seconds on the clock. Wreck as many cars as you can.', endless: 'No timer. Pause and tap Drive home to finish.', solo: 'Drift for points and reach the time gates. While you hold Drift, your thumb sets the angle. Swing left and right as you like, or let go of the stick to stay sideways. When time is up, drive on to the garage.', free: 'No timer, no gates. Drive as long as you like. Pause and tap Drive home to finish.', race: 'One against one down the pass. The finish is in the city.', words: 'Points, warnings and manga words pop up while you drive.', nowords: 'Nothing pops up while you drive. Oncoming cars still honk.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25, and 2 s more per gate in drift runs.', mix: 'Rain comes and goes while you drive.', 't-off': 'No oncoming cars.', 't-low': 'A car comes towards you now and then. Stay left.', 't-medium': 'Regular oncoming traffic. A smoking car that crashes head-on blows up.', 't-high': 'Busy road, hardly a break. A smoking car that crashes head-on blows up.' };
+  const NEWS = [['dreh', 'New: Spin button. Tap it for a 360. Hold it to slide backwards after 180 degrees, let go to turn back around.'], ['tank', 'New: gas stations in the suburbs repair your car. Watch for the red sign, pull over to the left and the car stops by itself.'], ['rast', 'New: you can drive into the rest area on the mountain. Watch for the blue sign, pull over to the left and brake to park.'], ['wahl', 'New: two ways to drift. Free: your thumb sets the angle. Fixed: you pick the side, the car takes its full angle. Choose under Settings / Drift.']];
+  const TIPS = { fury: 'The road is packed. Ram the cars with the MadTruck, they blow up. Hit them quickly one after another for up to x10. Only walls hurt the truck.', timed: RUSH + ' seconds on the clock. Wreck as many cars as you can.', endless: 'No timer. Pause and tap Drive home to finish.', solo: 'Drift for points and reach the time gates. When time is up, drive on to the garage.', free: 'No timer, no gates. Drive as long as you like. Pause and tap Drive home to finish.', race: 'One against one down the pass. The finish is in the city.', dfree: 'While you hold Drift, your thumb sets the angle. Swing left and right as you like, or let go of the stick to stay sideways.', dfixed: 'The stick picks the side and the car takes its full angle. Pull across to swing, or steer a little against the slide to drift straight.', words: 'Points, warnings and manga words pop up while you drive.', nowords: 'Nothing pops up while you drive. Oncoming cars still honk.', dry: 'Dry road, full grip.', wet: 'Slippery road, longer slides. Drift points x1.25, and 2 s more per gate in drift runs.', mix: 'Rain comes and goes while you drive.', 't-off': 'No oncoming cars.', 't-low': 'A car comes towards you now and then. Stay left.', 't-medium': 'Regular oncoming traffic. A smoking car that crashes head-on blows up.', 't-high': 'Busy road, hardly a break. A smoking car that crashes head-on blows up.' };
   const change = (id, f) => { $(id).onclick = () => { snd.start(); f(); tip = id === 'place' ? (want.place === 'zufall' ? 'The landscape changes at random while you drive.' : BIOMES[want.place].tip) : TIPS[id] || ''; if (mode === 'garage') garage(); else { if (tip && later() && !id.startsWith('t-')) tip += ' From your next start.'; options(); } snd.blip([520], .08); }; };
   const as = (m) => { want.vs = m === 'race'; want.fury = m === 'fury'; want.free = m === 'free' || (want.fury && long); swap = want.fury && sel !== MAD && !fury; }; for (const m of ['solo', 'free', 'race', 'fury']) change(m, () => as(m)); for (const [id, v] of [['timed', false], ['endless', true]]) change(id, () => { long = want.free = v; }); change('dry', () => { want.weather = 'klar'; }); change('wet', () => { want.weather = 'regen'; }); change('mix', () => { want.weather = 'zufall'; });
   for (const l in LEVELS) change('t-' + l, () => { busy = l; if (!way) flow?.set(l, car.s); });
   change('place', () => { want.place = PLACES[(PLACES.indexOf(want.place) + 1) % PLACES.length]; });
   change('rival', () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); });
   const look = (v) => { px = v; resize(); draw(); }; change('smooth', () => look(false)); change('pixel', () => look(true));
+  change('dfree', () => { fixed = false; }); change('dfixed', () => { fixed = true; });
   change('words', () => { words = true; }); change('nowords', () => { words = false; $('toast').classList.remove('show'); ink.clear(); });
   change('loud', () => store.set('stumm', false)); change('mute', () => store.set('stumm', true));
   function close() { delete document.body.dataset.panel; tip = ''; }
@@ -346,14 +355,14 @@ function boot() {
 
   // Steuerung. Touch: Zustand wird bei jedem Ereignis neu aus ALLEN aufliegenden Fingern berechnet.
   // So kann nichts hängen bleiben, wenn iOS ein einzelnes Loslassen verschluckt (z. B. bei Systemgesten).
-  const pad = $('pad'), knob = $('knob'), btn = { drift: $('drift'), brake: $('brake') };
+  const pad = $('pad'), knob = $('knob'), btn = { drift: $('drift'), brake: $('brake'), spin: $('spin') };
   const steerTo = (x) => { let u = 0; if (x !== null) { const b = pad.getBoundingClientRect(); if (b.width) u = clamp((x - b.left - b.width / 2) / (b.width * .4), -1, 1); } input.steer = Math.sign(u) * Math.pow(Math.abs(u), 1.25); knob.style.transform = u ? `translateX(${u * pad.clientWidth * .36}px)` : ''; };
   const press = (k, on) => { input[k] = on; btn[k].classList.toggle('down', on); };
-  const release = () => { steerTo(null); press('drift', false); press('brake', false); keys.clear(); };
+  const release = () => { steerTo(null); press('drift', false); press('brake', false); press('spin', false); keys.clear(); };
   const touches = (e) => {
-    let x = null, drift = false, brake = false;
-    for (const t of e.touches) { if (pad.contains(t.target)) x = t.clientX; else if (btn.drift.contains(t.target)) drift = true; else if (btn.brake.contains(t.target)) brake = true; }
-    steerTo(x); press('drift', drift); press('brake', brake);
+    let x = null, drift = false, brake = false, spin = false;
+    for (const t of e.touches) { if (pad.contains(t.target)) x = t.clientX; else if (btn.drift.contains(t.target)) drift = true; else if (btn.brake.contains(t.target)) brake = true; else if (btn.spin.contains(t.target)) spin = true; }
+    steerTo(x); press('drift', drift); press('brake', brake); press('spin', spin);
     if (e.cancelable && e.type === 'touchstart' && e.target.closest?.('.ctl')) e.preventDefault(); // keine Zurück-Geste, keine Lupe
   };
   for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(t, touches, { passive: false, capture: true });
@@ -368,7 +377,7 @@ function boot() {
   addEventListener('keydown', (e) => {
     const drive = mode === 'drive' || mode === 'count';
     if (mode === 'garage' && e.key === 'ArrowLeft') pick(-1); else if (mode === 'garage' && e.key === 'ArrowRight') pick(1); else if (e.key === 'Escape' && document.body.dataset.panel) close(); else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat && !document.body.dataset.panel) pause(mode !== 'pause');
-    else if (drive && /^(Arrow|[ adsw]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
+    else if (drive && /^(Arrow|[ adswe]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   addEventListener('pointerdown', () => { if ((park?.phase > 0 || blown?.t > 1.2) && document.body.dataset.mode === 'arrive') finish(); }); // Tippen zeigt das Ergebnis sofort
@@ -427,7 +436,7 @@ function boot() {
   }
   let layK = 0, rested = false, mend = false, rattle = 0; // Rastplatz: schon angekündigt, schon geparkt
   function tick(dt) {
-    const kb = (has('arrowright', 'd') ? 1 : 0) - (has('arrowleft', 'a') ? 1 : 0), inp = api.bot ? api.bot(car) : { steer: kb || input.steer, drift: input.drift || has(' '), brake: input.brake || has('arrowdown', 's') };
+    const kb = (has('arrowright', 'd') ? 1 : 0) - (has('arrowleft', 'a') ? 1 : 0), inp = api.bot ? api.bot(car) : { steer: kb || input.steer, drift: input.drift || has(' '), brake: input.brake || has('arrowdown', 's'), spin: input.spin || has('e') };
     acc = Math.min(acc + dt, .1); let ev = [], hit = 0, boom = false; const crash = [], H = 1 / 120;
     if (duel) while (acc >= H && mode === 'drive') { acc -= H; step(car, inp, H); hit = Math.max(hit, car.hit); if (duel.step(H)) arrived(); }
     else while (acc >= H && !boom && (way || !run.over)) { acc -= H; step(car, inp, H); if (mob) { const l = []; if (flow) mob.adopt(car, flow, kindOf, l); l.push(...mob.step(car, H, fury && !way)); for (const e of l) if (e.type === 'hit' && !e.chain) { if (car.spec.ram) car.v *= .988; else { car.v *= .92; harm(car, .03); } } crash.push(...l); } if (flow) { const b = flow.step(car, H, way ? null : nextCar); if (b) { clash(b); const o = outcome(b, SMOKE); if (o === 'blast') boom = true; else if (o === 'fire') ignite(); } } hit = Math.max(hit, car.hit); if (!way) ev.push(...score(run, car, H)); }
@@ -449,7 +458,7 @@ function boot() {
       if (mode === 'count') { const a = Math.ceil(count); count -= dt; const b = Math.ceil(count); if (count < 1) document.body.classList.remove('intro'); if (b !== a) { beat(Math.max(0, b)); if (b <= 0) { mode = 'drive'; launch = 1; bang(1.6); if (!ink.calm) { shake = 1; cam.fov += 20; } setTimeout(() => mode === 'drive' && ink.shout(['BU', 'O', 'O'], W() * .5, Hh() * .27, near(.24), -.12, .9), 620); setTimeout(() => { if (mode !== 'count') { $('count').classList.remove('on'); $('fx').classList.remove('on'); document.body.classList.remove('wait'); } }, 900); setTimeout(() => $('hint').classList.remove('on'), 5000); } } }
       if (mode === 'drive') tick(dt); else if (mode === 'garage' || mode === 'count') { rainy(dt); pose(dt); } else if (mode === 'end' && blown) burnt(dt); else if (mode === 'end' && duel) { acc = Math.min(acc + dt, .1); while (acc >= 1 / 120) { acc -= 1 / 120; duel.step(1 / 120); } world.update(car.s, 1, BACK); pose(dt); effects(dt); foeFx(dt); } else if (mode === 'end') { park.step(dt); if (mob) havoc(dt, mob.step(car, dt, false, false)); world.update(car.s, 1, BACK); pose(dt); effects(dt); if (park.done) { if (document.body.dataset.mode === 'arrive') finish(); lights(dt); } }
       burnout(dt); exhaust(dt); fires(dt); brands.update(dt, blown ? blaze : bursts); puffs.update(dt); blaze.update(dt); bursts.update(dt); camera(dt); air(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
-      const live = mode === 'drive' || mode === 'count' || (mode === 'end' && !blown && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count, rv = mode === 'count' ? revving() : Math.max(revs(), launch * .95); snd.set(mode === 'count' ? rv * 1.35 : rv, mode === 'count' ? 1 + 5.5 * rv : car.braking ? .2 : 1 + launch, Math.max(burn * .45, launch * .7, car.drift ? clamp(Math.abs(car.beta) * 1.4, 0, 1) : 0), car.v, rainK, live); { const q = foe && mode !== 'end' ? clamp(1 - Math.abs(car.s - foe.s) / 60, 0, 1) : 0; const f = flow?.cars.filter((c) => !c.crashed).sort((a, b) => Math.abs(a.s - car.s) - Math.abs(b.s - car.s))[0]; if (f && !blown) { const a = clamp(1 - Math.abs(car.s - f.s) / 110, 0, 1); snd.foe(.55, a * a * 1.2, (f.s > car.s ? 1 : -1) * (car.v + f.v)); } else snd.foe(mode === 'count' ? revving() * .9 : foe ? .35 + (foe.v / foe.spec.top * 4 % 1) * .6 : 0, mode === 'count' && foe ? .45 : q * q, foe ? foe.v - car.v : 0); }
+      const live = mode === 'drive' || mode === 'count' || (mode === 'end' && !blown && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count, rv = mode === 'count' ? revving() : Math.max(revs(), launch * .95); snd.set(mode === 'count' ? rv * 1.35 : rv, mode === 'count' ? 1 + 5.5 * rv : car.braking ? .2 : 1 + launch, Math.max(burn * .45, launch * .7, car.spin ? .9 : car.drift ? clamp(Math.abs(car.beta) * 1.4, 0, 1) : 0), car.v, rainK, live); { const q = foe && mode !== 'end' ? clamp(1 - Math.abs(car.s - foe.s) / 60, 0, 1) : 0; const f = flow?.cars.filter((c) => !c.crashed).sort((a, b) => Math.abs(a.s - car.s) - Math.abs(b.s - car.s))[0]; if (f && !blown) { const a = clamp(1 - Math.abs(car.s - f.s) / 110, 0, 1); snd.foe(.55, a * a * 1.2, (f.s > car.s ? 1 : -1) * (car.v + f.v)); } else snd.foe(mode === 'count' ? revving() * .9 : foe ? .35 + (foe.v / foe.spec.top * 4 % 1) * .6 : 0, mode === 'count' && foe ? .45 : q * q, foe ? foe.v - car.v : 0); }
       ink.draw(dt, mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : 0, W() / 2, Hh() * .36);
       draw();
       frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }

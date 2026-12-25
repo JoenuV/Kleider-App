@@ -1,3 +1,4 @@
+import { settle } from './physics.js';
 import * as THREE from 'three';
 import { rng } from './track.js';
 import { roll } from './race.js';
@@ -81,7 +82,7 @@ export class Parking {
   constructor(c) { this.c = c; this.t = 0; this.T = c.track; this.s0 = c.s; this.d0 = c.d; this.v0 = Math.max(V1, c.v); this.phase = 0; this.end = this.T.home + U1; }
   get done() { return this.phase === 4; }
   step(dt) {
-    const c = this.c, T = this.T; c.drift = 0; c.touch = 0; c.hit = 0; c.boost = 0; c.beta *= Math.exp(-dt * 4);
+    const c = this.c, T = this.T; c.drift = 0; c.touch = 0; c.hit = 0; c.boost = 0; c.beta *= Math.exp(-dt * 4); settle(c, dt);
     let u, d, th = 0;
     if (this.phase === 0) {
       const len = Math.max(1, this.end - this.s0), f = Math.min(1, (c.s - this.s0) / len); c.v = Math.sqrt(this.v0 ** 2 + (V1 * V1 - this.v0 ** 2) * f); c.s = Math.min(this.end, c.s + c.v * dt); c.braking = c.v > V1 + .5;

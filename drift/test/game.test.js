@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Track, HALF_W } from '../src/track.js';
-import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE } from '../src/physics.js';
+import { WALL, CARS, FLEET, MAD, newCar, step, newRun, score, reach, harm, SMOKE, head } from '../src/physics.js';
 import { makeBot } from './bot.js';
 import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
@@ -197,12 +197,12 @@ test('Anhänger schleudert in Kurven nach aussen, schwingt um und beruhigt sich 
   const t = Track.street(), c = newCar(t, CARS[MAD], false); c.v = 25; c.tow.out = .5; for (let i = 0; i < 120 * 4; i++) { t.ensure(c.s + 500); step(c, { steer: 0 }, 1 / 120); } assert.ok(Math.abs(c.tow.psi - c.phi) < .05, 'pendelt weiter ' + (c.tow.psi - c.phi));
 });
 test('Hin und her: schnelles Umlegen wirft das Auto in der Kurve herum, ohne in die Wand zu fahren', () => {
-  for (const spec of CARS) for (const per of [.45, .7, 1]) {
+  for (const fixed of [false, true]) for (const spec of CARS) for (const per of [.45, .7, 1]) {
     let swings = 0, bends = 0, hits = 0, lo = 0, hi = 0, best = 0;
     for (const seed of [1, 2, 3, 4]) { const t = new Track(seed); t.ensure(9000); for (const co of t.corners.filter((q) => q.s > 200 && q.turn > .6).slice(0, 5)) {
-      const p = t.at(co.s - 90), c = newCar(t, spec, false), H = human(), run = newRun(false, true); Object.assign(c, { s: co.s - 90, x: p.x, z: p.z, phi: p.a, d: 0, v: spec.top * .72 }); let u, T = 0; bends++;
+      const p = t.at(co.s - 90), c = newCar(t, spec, false), H = human(), run = newRun(false, true); Object.assign(c, { fixed, s: co.s - 90, x: p.x, z: p.z, phi: p.a, d: 0, v: spec.top * .72 }); let u, T = 0; bends++;
       for (let i = 0; i < 1500 && c.s < co.end; i++) { if (c.s < co.s + 4) { if (i % 2 === 0) u = H(c); } else { T += 1 / 120; u = { steer: co.dir * (Math.floor(T / per + 1 - .35 / per) % 2 ? -1 : 1), drift: true }; } step(c, u, 1 / 120); score(run, c, 1 / 120); if (c.s > co.s + 4) { swings += c.flick; if (c.hit) hits++; lo = Math.min(lo, c.beta); hi = Math.max(hi, c.beta); } } best = Math.max(best, run.bestSwings ?? 0); } }
-    const id = spec.id + ' Takt ' + per; assert.ok(swings / bends >= 1.5, id + ' nur ' + swings / bends); assert.ok(hits / bends < .8, id + ' Aufpralle ' + hits / bends); assert.ok(lo < -.35 && hi > .35, id + ' Winkel ' + lo + ' ' + hi); assert.ok(best >= 2, id);
+    const id = (fixed ? 'fest ' : 'frei ') + spec.id + ' Takt ' + per; assert.ok(swings / bends >= 1.5, id + ' nur ' + swings / bends); assert.ok(hits / bends < .8, id + ' Aufpralle ' + hits / bends); assert.ok(lo < -.35 && hi > .35, id + ' Winkel ' + lo + ' ' + hi); assert.ok(best >= 2, id);
   }
 });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -257,5 +257,45 @@ test('Hin und her schwingt wie ein Pendel: weich gezogen oder gerissen, das Heck
     for (let i = 0; i < 120 * 6; i++) { const T = i / 120 - .25, w = Math.cos((T / per) * Math.PI), u = T < 0 ? 1 : snap ? Math.max(-1, Math.min(1, w * 8)) : w; step(c, { steer: u, drift: true }, 1 / 120); swings += c.flick; if (c.hit) hits++;
       const v = (c.beta - last) * 120, y = (c.phi - phi) * 120; if (T > 0) { acc = Math.max(acc, Math.abs(v - turn) * 120); if (T > per) top = Math.max(top, Math.abs(v)); kink = Math.max(kink, Math.abs(y - yaw) * 120); lo = Math.min(lo, c.beta); hi = Math.max(hi, c.beta); } last = c.beta; turn = v; phi = c.phi; yaw = y; }
     assert.equal(hits, 0, id + ' in der Wand'); assert.ok(swings >= Math.floor(5.6 / per) - 1, `${id} nur ${swings} Umschwünge`); assert.ok(lo < -spec.angle * .7 && hi > spec.angle * .7, `${id} Winkel ${lo} ${hi}`); if (!snap) assert.ok(top < (hi - lo) / 2 * Math.PI / per * 1.5, `${id} klappt um statt dem Daumen zu folgen`); assert.ok(acc < 80 && kink < 40, `${id} ruckt: ${acc.toFixed(0)} ${kink.toFixed(0)}`);
+  }
+});
+test('Fester Drift, Gerader Drift: leicht gegenlenken oder loslassen hält das Auto quer und geradeaus, voller Gegeneinschlag dreht um', () => {
+  for (const spec of CARS) for (const hold of [-.5, -.7, 0]) for (const dir of [1, -1]) for (const wet of [false, true]) {
+    const t = Track.street(), c = newCar(t, spec, wet), id = `${spec.id} ${hold} ${dir}`; c.fixed = true; c.v = spec.top * .7; let hits = 0, most = 0;
+    for (let i = 0; i < 120 * 6; i++) { t.ensure(c.s + 500); step(c, { steer: i < 42 ? dir : hold * dir, drift: true }, 1 / 120); if (c.hit) hits++; if (i > 240) { assert.ok(c.drift === dir && c.beta * dir > spec.angle * .6, id + ' nicht mehr quer ' + c.beta); most = Math.max(most, Math.abs(c.phi)); } }
+    assert.equal(hits, 0, id + ' in der Wand'); assert.ok(most < .12 && Math.abs(c.d) < 2, id + ` nicht gerade ${most} ${c.d}`); assert.ok(c.v > 20, id);
+  }
+  const t = Track.street(), c = newCar(t, CARS[0], false); c.fixed = true; c.v = 25; for (let i = 0; i < 260; i++) { t.ensure(c.s + 500); step(c, { steer: i < 40 ? 1 : i < 130 ? -.5 : -1, drift: true }, 1 / 120); } assert.equal(c.drift, -1);
+});
+test('Fester Drift, Hin und her schwingt wie ein Pendel: weich gezogen oder gerissen, das Heck springt nie', () => { // auf gerader Strasse, langsamere Takte brauchen eine Kurve
+  for (const spec of CARS) for (const per of [.55, .7, .8]) for (const snap of [false, true]) {
+    const t = Track.street(), c = newCar(t, spec, false, -2), id = `${spec.id} Takt ${per} ${snap ? 'gerissen' : 'weich'}`; c.fixed = true; c.v = spec.top * .6; let last = 0, turn = 0, swings = 0, lo = 0, hi = 0, hits = 0, acc = 0, top = 0, yaw = 0, phi = c.phi, kink = 0;
+    for (let i = 0; i < 120 * 6; i++) { const T = i / 120 - .25, w = Math.cos((T / per) * Math.PI), u = T < 0 ? 1 : snap ? Math.max(-1, Math.min(1, w * 8)) : w; step(c, { steer: u, drift: true }, 1 / 120); swings += c.flick; if (c.hit) hits++;
+      const v = (c.beta - last) * 120, y = (c.phi - phi) * 120; if (T > 0) { acc = Math.max(acc, Math.abs(v - turn) * 120); if (T > per) top = Math.max(top, Math.abs(v)); kink = Math.max(kink, Math.abs(y - yaw) * 120); lo = Math.min(lo, c.beta); hi = Math.max(hi, c.beta); } last = c.beta; turn = v; phi = c.phi; yaw = y; }
+    assert.equal(hits, 0, id + ' in der Wand'); assert.ok(swings >= Math.floor(5.6 / per) - 1, `${id} nur ${swings} Umschwünge`); assert.ok(lo < -spec.angle * .7 && hi > spec.angle * .7, `${id} Winkel ${lo} ${hi}`); if (!snap) assert.ok(top < (hi - lo) / 2 * Math.PI / per * 1.5, `${id} klappt um statt dem Daumen zu folgen`); assert.ok(acc < 80 && kink < 40, `${id} ruckt: ${acc.toFixed(0)} ${kink.toFixed(0)}`);
+  }
+});
+
+test('Tankstelle: das Auto des Spielers bremst von selbst, Gegner und Bots nicht', () => {
+  for (const spec of CARS) for (const v of [12, 26]) for (let s = 1; s < 4; s++) {
+    const t = new Track(s, false, 'vorort'); let k = 2; while (t.scene(k) !== 'tank') k++; t.ensure(k * 60 + 900); const id = `${spec.id} ${v} ${s}`;
+    for (const valet of [true, false]) {
+      const c = newCar(t, spec, false, -4, k * 60 - 15), q = () => t.at(c.s); c.v = v; c.valet = valet; c.harm = .5; let hits = 0, jerk = 0;
+      for (let i = 0; i < 900 && !c.rest && c.s < k * 60 + 45; i++) { const v0 = c.v; step(c, { steer: Math.max(-1, Math.min(1, (q().a - .3 - c.phi) * 4)), drift: false, brake: false }, 1 / 120); jerk = Math.max(jerk, (v0 - c.v) * 120); hits += !!c.hit; }
+      if (!valet) { assert.ok(!c.rest && !c.pit, id + ' bremst ohne valet'); continue; }
+      assert.ok(c.rest, id + ' hält nicht'); assert.equal(hits, 0, id + ' Aufprall'); assert.ok(jerk < 76); const e = reach(c, q()); assert.ok(Math.abs(c.s - k * 60 - 32) < .5 && c.d < -HALF_W - 2 && e.out < 0, id + ' steht falsch ' + c.d);
+      for (let i = 0; i < 500; i++) step(c, { steer: 0, drift: false, brake: false }, 1 / 120); assert.equal(c.harm, 0); assert.equal(c.v, 0);
+      for (let i = 0; i < 900 && c.s < k * 60 + 80; i++) step(c, { steer: i < 20 ? .6 : Math.max(-1, Math.min(1, (q().a + Math.max(-.4, Math.min(.4, -c.d * .09)) - c.phi) * 5)), drift: false, brake: c.v > 12 }, 1 / 120); assert.ok(c.s >= k * 60 + 80, id + ' bleibt hängen');
+    }
+  }
+  const t = new Track(1, false, 'vorort'); let k = 2; while (t.scene(k) !== 'tank') k++; const c = newCar(t, CARS[0], false, 2, k * 60 - 20); c.v = 25; c.valet = true; while (c.s < k * 60 + 60) { step(c, { steer: Math.max(-1, Math.min(1, (t.at(c.s).a + (2 - c.d) * .1 - c.phi) * 4)), drift: false, brake: false }, 1 / 120); assert.ok(!c.pit, 'bremst beim Vorbeifahren'); }
+});
+
+test('Spin: antippen dreht 360, halten rutscht bei 180 rückwärts, danach steht die Nase wieder vorne', () => {
+  for (const spec of CARS) for (const [hold, want] of [[8, 360], [150, 180]]) {
+    const t = Track.street(), c = newCar(t, spec, false, 0), run = newRun(false); c.v = 28; let got = 0, last = 0, far = 0, back = 0; const events = [];
+    for (let i = 0; i < 420; i++) { step(c, { steer: 0, drift: false, brake: false, spin: i >= 10 && i < 10 + hold }, 1 / 120); events.push(...score(run, c, 1 / 120)); got ||= c.spun; far = Math.max(far, Math.abs(c.spin)); if (Math.abs(Math.abs(c.spin) - Math.PI) < .3) back++; const jump = Math.abs(Math.sin((head(c) - last) / 2)); assert.ok(!i || jump < .06, spec.id + ' springt ' + jump); last = head(c); assert.ok(!c.hit); }
+    if (spec.tow) { assert.equal(far, 0, 'Sattelzug dreht'); continue; }
+    assert.equal(got, want, spec.id); assert.equal(c.spin, 0); assert.ok(events.includes('spin')); assert.equal(run.spun, want); assert.ok(want === 180 ? back > 60 : back < 30, spec.id + ' ' + back); assert.ok(run.score + run.chain + (run.banked ?? 0) > 100, spec.id + ' keine Punkte');
   }
 });

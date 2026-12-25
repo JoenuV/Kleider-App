@@ -10,7 +10,7 @@ export function human(LEAD = .1, BRAKE = false, lane = () => 0) {
     pp = c.phi; const rate = v * g.k + (cl(-d / Math.max(v, 12) * 1.1) - rel) * 2.2, lat = Math.max(v, 9) * (rate - tr.at(c.s + v * .2).k * v * .36) / w; // nötige Querbeschleunigung
     let far = 0; for (let k = 0; k < 7; k++) far = Math.max(far, Math.abs(tr.at(c.s + v * (.2 + k * .22)).k));
     if (!drift && Math.abs(lat) > spec.grip) drift = true; else if (drift && lat * (c.drift || lat) < spec.slide * .1) drift = false;
-    const st = drift ? lock(lat / spec.slide) : lat / spec.grip;
+    const sg = c.drift || Math.sign(lat), st = drift ? c.fixed ? sg * ((lat * sg) / spec.slide - .52) / .48 : lock(lat / spec.slide) : lat / spec.grip;
     q.push({ steer: drift && !c.drift ? Math.sign(lat) : Math.round(cl(st) * 4) / 4, drift, brake: BRAKE && far * v * v * .64 > spec.slide * w * .95 });
     return q.length > LAG ? q.shift() : { steer: 0 };
   };

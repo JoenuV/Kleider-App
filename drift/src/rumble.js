@@ -1,3 +1,4 @@
+import { head } from './physics.js';
 // FuryRumble: Strasse voller Autos zum Wegrammen. Reine Logik, das Zeichnen macht crowd.js
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const FULL = 28, LANES = [-4.2, -1.45, 1.45, 4.2], RUSH = 90; // so viele Autos zugleich; zwei Spuren je Richtung; Sekunden eines Laufs auf Zeit
@@ -39,7 +40,7 @@ export class Mob {
   }
   // Berührt das Rechteck b (Zugmaschine oder Anhänger) ein Auto?
   ram(me, b, ev) {
-    const h = b.phi + b.beta, fx = Math.sin(h), fz = -Math.cos(h);
+    const h = head(b), fx = Math.sin(h), fz = -Math.cos(h);
     for (const c of this.cars) {
       if (c.h > 2.2 || (c.fly && c.fly < 0.5)) continue; const hit = this.touch(b, c); if (!hit) continue; // fliegt drüber oder gerade erst weggeschleudert
       const [u, w] = hit, vf = c.fly ? 0 : c.v * Math.cos(c.phi - h), power = Math.max(0, me.v - vf), front = b === me && u > 0, side = Math.sign(w + (this.rnd() - 0.5) * 0.6) || 1, out = (front ? 3 + this.rnd() * 5 : 7 + this.rnd() * 4) * side, push = front ? me.v * (0.95 + this.rnd() * 0.4) + 5 : me.v * 0.7;
@@ -71,7 +72,7 @@ export class Mob {
   }
   // Lage von c im Rechteck b: [u längs, w quer], null ohne Berührung. more: Zugabe längs und quer
   touch(b, c, more = 0) {
-    const dx = c.x - b.x, dz = c.z - b.z; if (dx * dx + dz * dz > 64) return null; const h = b.phi + b.beta, fx = Math.sin(h), fz = -Math.cos(h), u = dx * fx + dz * fz, w = -dx * fz + dz * fx, e = c.phi - h, cs = Math.abs(Math.cos(e)), sn = Math.abs(Math.sin(e)), [L, W] = b.spec.box, [l, k] = c.spec.box;
+    const dx = c.x - b.x, dz = c.z - b.z; if (dx * dx + dz * dz > 64) return null; const h = head(b), fx = Math.sin(h), fz = -Math.cos(h), u = dx * fx + dz * fz, w = -dx * fz + dz * fx, e = c.phi - h, cs = Math.abs(Math.cos(e)), sn = Math.abs(Math.sin(e)), [L, W] = b.spec.box, [l, k] = c.spec.box;
     return Math.abs(u) > L + l * cs + k * sn + more || Math.abs(w) > W + l * sn + k * cs + more * 0.15 ? null : [u, w];
   }
 }
