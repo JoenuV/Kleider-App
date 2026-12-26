@@ -13,7 +13,8 @@ import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf } from '../src/biome.js';
-import { forecast } from '../src/weather.js';
+import { forecast, dryBeach } from '../src/weather.js';
+import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
 import { Mob, FULL, RUSH, smash } from '../src/rumble.js';
 import { rng } from '../src/rng.js';
@@ -438,4 +439,28 @@ test('Tag: Sonne scheint bis vor die Stadt, die Strasse ist eben, so liegt das M
     const t = new Track(s, race, place, true); t.ensure(3000); assert.ok(t.day && t.nodes.every((n) => n.y === 0)); if (race) assert.equal(t.sun(t.finish), 0); else { assert.equal(t.sun(2000), 1); t.goHome(1800); assert.equal(t.sun(t.home), 0); assert.equal(t.sun(1500), 1); }
     let p = 1; for (let m = 0; m < t.city; m += 5) { const q = t.sun(m); assert.ok(q <= p && p - q < .05); p = q; } }
   for (const place of placesOf(false)) { const t = new Track(4, false, place); assert.ok(!t.day && t.sun(100) === 0); } assert.ok(new Track(4, false, 'strand', false).day && !new Track(4, false, 'berg', true).day);
+});
+
+test('Am Strand regnet es nie: der Regen hört vorher auf, sonst bleibt das Wetter, wie es ist', () => {
+  let wet = 0, sand = 0; for (let s = 1; s < 60; s++) { const t = new Track(s, false, 'zufall', true), sky = forecast(s, 'regen'), f = dryBeach(t, sky), g = dryBeach(t, forecast(s, 'zufall'));
+    for (let m = 0; m < 6000; m += 20) { const near = [0, 100, 200, 320].some((d) => t.biome(m + d) === 'strand'); if (near) { sand++; assert.ok(!f(m) && !g(m)); } else if (![160].some((d) => t.biome(m + d) === 'strand')) { assert.ok(f(m)); wet++; } } }
+  assert.ok(wet > 3000 && sand > 3000); const n = new Track(3, false, 'berg'); assert.ok(dryBeach(n, forecast(3, 'regen'))(500)); const b = new Track(3, false, 'strand', true); assert.ok(!dryBeach(b, forecast(3, 'regen'))(500));
+});
+test('Motor: schaltet sauber hoch und zurück, reagiert auf Gas, Steigung und Drift', () => {
+  const dt = 1 / 60; for (const c of CARS) {
+    const m = new Motor(c.id, c); assert.ok(ENGINES[c.id], c.id); let v = 0, ups = 0, downs = 0, last = -9, t = 0; const go = (secs, i, a) => { for (let k = 0; k < secs * 60; k++) { v = Math.max(0, v + a(v) * dt); t += dt; const ev = m.step(dt, { v, brake: false, drift: 0, beta: 0, ...i }); for (const e of ev) { if (e === 'up') ups++; if (e === 'down') downs++; if (e === 'up' || e === 'down') { assert.ok(t - last > .2, c.id + ' schaltet hektisch'); last = t; } } assert.ok(m.rpm >= 0 && m.rpm < 1.05 && m.load >= 0 && m.load <= 1.01 && m.boost >= 0 && m.boost <= 1); } };
+    const gas = (v) => c.acc * (1 - (v / c.top) ** 2); go(14, {}, gas); assert.equal(ups, 4, c.id + ' Gänge'); assert.equal(m.gear, 5); assert.ok(m.rpm > .75); const flat = m.load; go(1, { slope: .12 }, () => 0); assert.ok(m.load > flat + .05, 'bergauf mehr Gas');
+    ups = 0; const calm = m.rpm; go(1.2, { drift: 1, beta: .5 }, () => 0); assert.ok(m.rpm > calm, 'Räder drehen durch'); assert.ok(m.step(dt, { v, brake: false, drift: -1, beta: -.2 }).includes('kick')); go(3, { brake: true }, () => -c.top / 2.4); assert.ok(downs >= 3 && m.gear === 1 && m.load < .05, c.id + ' zurück'); assert.equal(ups, 0);
+    m.step(dt, { v: 0, rev: 1 }); for (let i = 0; i < 20; i++) m.step(dt, { v: 0, rev: 1 }); assert.ok(m.rpm > .8); }
+  assert.ok(GEARS.every((g, i) => !i || g > GEARS[i - 1]));
+});
+test('Reifen: quietschen mit dem Winkel, nass zischen sie, im Sand knirschen sie, in der Luft sind sie still', () => {
+  const run = (o) => { const y = new Tyres(), ev = []; for (let i = 0; i < 60; i++) ev.push(...y.step(1 / 60, { v: 30, phi: 0, beta: 0, drift: 0, grip: 10, wet: 0, dust: 0, ...o })); y.ev = ev; return y; };
+  const roll = run({}), a = run({ drift: 1, beta: .2 }), b = run({ drift: 1, beta: .45 }), wet = run({ drift: 1, beta: .45, wet: 1 }), sand = run({ drift: 1, beta: .45, dust: .85 }), air = run({ drift: 1, beta: .45, air: true });
+  assert.ok(roll.cry < .01 && a.cry > .15 && b.cry > a.cry + .15); assert.ok(b.pitch < a.pitch); assert.ok(wet.cry < b.cry * .2 && wet.spray > .4 && b.spray === 0); assert.ok(sand.cry < b.cry * .2 && sand.grit > .4); assert.ok(air.cry < .01 && air.scrub < .01 && !air.ev.length); assert.deepEqual(b.ev, ['break']);
+  const hard = new Tyres(); let phi = 0; for (let i = 0; i < 60; i++) hard.step(1 / 60, { v: 40, phi: (phi += .3 / 60), beta: 0, drift: 0, grip: 10, wet: 0, dust: 0 }); assert.ok(hard.cry > .15, 'am Limit in der Kurve quietscht es leise');
+});
+test('Klangschleifen: gleich laut, ohne Knackser an der Naht, jeder Motor klingt anders', () => {
+  const sum = new Set(); for (const [id, E] of Object.entries(ENGINES)) for (const f of [.1, .45, .84]) { const x = loop(E, E.idle + (E.red - E.idle) * f, 24000); let p = 0, d = 0; for (let i = 0; i < x.length; i++) { p += x[i] ** 2; if (i) d = Math.max(d, Math.abs(x[i] - x[i - 1])); } assert.ok(x.length > 12000 && x.length < 40000); assert.ok(Math.abs(Math.sqrt(p / x.length) - .22) < .001); assert.ok(Math.abs(x[0] - x.at(-1)) <= d * 1.01, id); if (f === .45) sum.add(x[500].toFixed(4)); }
+  assert.equal(sum.size, Object.keys(ENGINES).length); const q = squeal(24000); assert.ok(q.every(Number.isFinite) && Math.abs(q[0] - q.at(-1)) < .5);
 });

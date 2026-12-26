@@ -51,7 +51,7 @@ Landschaften (`src/biome.js`, `src/flora.js`): Jede gehört zum Tag oder zur Nac
 
 Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die Sonne steht. Tagesstrecken sind eben. Vor der Stadt geht die Sonne unter, dort ist immer Nacht, und die Garage liegt in der Stadt. Am Tag sind Scheinwerfer und Strassenlampen aus, dafür haben die Autos Schatten. Auch 1955 und die Reisfelder vor der Atombombe liegen am Tag. Pixel Art hat dafür eigene Farben (`SUN` in `src/pixel.js`).
 
-Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, Windräder auf glänzenden Hügeln und Seifenblasen (`Bubbles`).
+Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, Windräder auf glänzenden Hügeln und Seifenblasen (`Bubbles`). Dort regnet es nie (`dryBeach` in `src/weather.js`).
 
 Pixel Art ist der Standard, der normale Look ist unter «Settings / Look» (`bild`).
 
@@ -63,7 +63,9 @@ An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
-Verkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwagen in `src/img/ads.webp`): Autos kommen rechts entgegen und fahren links langsamer in die gleiche Richtung, nicht im Rennen. Zwei von fünf sind weisse Kastenwagen, dazu blaue Mini-Pritschen (`FLEET` in `src/physics.js`) und die anderen Autos aus der Garage, MadTruck und MadDemon nur im Ödland. Unter «Settings / Traffic» Off, Low (knapp 2 Autos pro Kilometer), Medium (gut 4) oder High (gut 7, bis zu fünf zugleich). Es bleibt immer eine Fahrbahn frei (`fair`). Nur bei High gibt es selten, etwa alle 4 km, einen Stau auf einer der beiden Fahrbahnen (`JAM`, gezeichnet von `src/crowd.js`), die Warnung oben sagt die freie Seite. Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
+Ton (`src/engine.js` rechnet, `src/audio.js` klingt): Jedes Auto hat seinen eigenen Motor (`ENGINES`: Zündfolge, Auspuff, Turbo, Kompressor), aus einzelnen Zündungen berechnet. `Motor` schaltet durch fünf Gänge und reagiert auf Gas, Steigung, Drift und Bremse, die Anzeige im Spiel zeigt dieselbe Drehzahl. `Tyres` macht aus Winkel, Tempo, Nässe und Untergrund Quietschen, Schaben, Zischen oder Knirschen. In der Stadt und in der Galerie hallt es, am Strand nicht.
+
+Verkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwagen in `src/img/ads.webp`): Autos kommen rechts entgegen und fahren links langsamer in die gleiche Richtung, nicht im Rennen. Zwei von fünf sind weisse Kastenwagen, dazu blaue Mini-Pritschen (`FLEET` in `src/physics.js`) und die anderen Autos aus der Garage, MadTruck und MadDemon nur im Ödland, der DeLorean nie. Unter «Settings / Traffic» Off, Low (knapp 2 Autos pro Kilometer), Medium (gut 4) oder High (gut 7, bis zu fünf zugleich). Es bleibt immer eine Fahrbahn frei (`fair`). Nur bei High gibt es selten, etwa alle 4 km, einen Stau auf einer der beiden Fahrbahnen (`JAM`, gezeichnet von `src/crowd.js`), die Warnung oben sagt die freie Seite. Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
 
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 

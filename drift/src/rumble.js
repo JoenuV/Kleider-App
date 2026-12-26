@@ -9,7 +9,7 @@ export class Mob {
   // kinds: Werte der Automodelle; dense = volle Strasse, sonst entstehen keine eigenen Autos (nur übernommene)
   constructor(track, kinds, dense = true, rnd = Math.random) { this.track = track; this.kinds = kinds; this.dense = dense; this.rnd = rnd; this.cars = []; this.id = 0; this.bag = []; this.full = FULL; }
   // Reihum aus einem gemischten Beutel, so kommt jedes Modell gleich oft
-  kind() { if (!this.bag.length) { this.bag = this.kinds.map((_, i) => i); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } return this.bag.pop(); }
+  kind() { if (!this.bag.length) { this.bag = this.kinds.map((_, i) => i).filter((i) => !this.kinds[i].fly); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } return this.bag.pop(); }
   add(s, lane, kind = this.kind()) {
     const back = lane >= 2, c = { id: this.id++, kind, spec: this.kinds[kind], lane, back, s, d: LANES[lane] + (this.rnd() - 0.5) * 0.7, v: back ? 13 + this.rnd() * 4 : 11 + this.rnd() * 5, x: 0, y: 0, z: 0, phi: 0, rx: 0, rz: 0, h: 0, fly: 0, boom: 0, rest: false };
     this.place(c); this.cars.push(c); return c;
