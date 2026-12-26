@@ -13,7 +13,7 @@ import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf } from '../src/biome.js';
-import { Eye, SPACE, NARROW } from '../src/photo.js';
+import { Eye, SPACE, NARROW, ROAM, WASTELAND, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
@@ -474,7 +474,7 @@ test('Fotokamera: bleibt über dem Boden und vor Häusern und Felswand, zeigt im
       const v = e.view(car, t, p.a + (i % 7 - 3) * .2); assert.ok([v.x, v.y, v.z, v.fov, ...v.at].every(Number.isFinite)); assert.ok(v.fov >= 10 && v.fov <= 92 && v.r <= 19 * 1.9 + .01 && v.r >= 1.5);
       let q = null, b = 1e9; for (let m = Math.max(0, at - 45); m < at + 45; m += .5) { const w = t.at(m), k = Math.hypot(v.x - w.x, v.z - w.z); if (k < b) { b = k; q = w; } } const side = (v.x - q.x) * Math.cos(q.a) + (v.z - q.z) * Math.sin(q.a), [l, r] = SPACE[t.biome(at)] ?? NARROW;
       assert.ok(side > Math.min(l, d - 2.2, t.bay(at) ? -11 : 0) - .8 && side < Math.max(r, d + 2.2) + .8, place + ' ' + side.toFixed(1)); assert.ok(v.y > q.y + .1); n++; if (v.r < e.dist - .1) close++; } }
-  assert.ok(n > 4000 && close > 300 && close < n * .8); const e = new Eye(0, .1, false); e.drag(0, 9999); assert.equal(e.tilt, 1.35); e.zoom(100); assert.equal(e.dist, 3); e.zoom(.001); assert.equal(e.dist, 19); for (let i = 0; i < 99; i++) e.shift(200, 200); assert.deepEqual([e.x, e.y], [-4, 2.5]);
+  assert.ok(n > 4000 && close > 300 && close < n * .8); const e = new Eye(0, .1, false); e.drag(0, 9999); assert.equal(e.tilt, 1.35); e.zoom(100); assert.equal(e.dist, 3); e.zoom(.001); assert.equal(e.dist, 19);
 });
 
 test('Eigene Orte: es kommen nur die gewählten, alle gleich oft, bei Tag und Nacht gemischt geht die Sonne sanft auf und unter', () => {
@@ -492,4 +492,15 @@ test('Perspektiven: jedes Auto hat einen Platz für Fahrer, Haube und Kamera hin
   for (const { id, box } of CARS) { const S = SEATS[id]; assert.ok(S, id); const [x, y, z] = S.eye; assert.ok(x > .2 && x < S.w - .2, id + ' sitzt rechts'); assert.ok(y > S.cut[0] + .1 && y < S.roof[0], id + ' Augen zwischen Brett und Dach'); assert.ok(z > S.roof[1] && z < 1 && S.cut[1] < S.roof[1]);
     for (const port of [false, true]) for (const v of [1, 2, 3]) { const q = seat(v, id, 0, port), l = seat(v, id, .7, port), r = seat(v, id, -.7, port); assert.ok([...q.at, q.yaw, q.pitch, q.fov].every(Number.isFinite)); assert.ok(l.yaw <= q.yaw && r.yaw >= q.yaw && Math.abs(l.yaw) < .7); if (v === 1) { assert.ok(q.at[2] > box[0] && q.at[1] > 2.9, id + ' hinten oben'); if (!port) assert.ok(!l.yaw); } } }
   assert.ok(turnOf({ drift: 1, beta: .7, steer: 0 }) < -1 && turnOf({ drift: 0, beta: 0, steer: 1 }) > 1); // Gegenlenken im Drift
+});
+
+test('Fotokamera frei: zwei Finger schieben sie überall hin, nie unter den Boden oder neben die Welt, mit Schwung, und heim zum Auto', () => {
+  let far = 0; for (let s = 1; s < 9; s++) for (const place of ['berg', 'sakura', 'bambus', 'stadt', 'vorort', 'strand', 'reis']) {
+    const t = new Track(s, false, place); t.ensure(4000); const p = t.at(600), car = { s: 600, d: -2, x: p.x - Math.cos(p.a) * 2, z: p.z - Math.sin(p.a) * 2, alt: 0 }, e = new Eye(s, .4, s % 2 === 0), r = (k) => Math.sin(s * 12.9 + k * 78.2); let last = e.view(car, t, p.a);
+    for (let i = 0; i < 500; i++) { const g = Math.floor(i / 50); if (i % 50 < 30) { e.shift(r(g) * 26, r(g + .5) * 26); if (g % 3 === 0) e.zoom(1 + r(g + .2) * .05); if (g % 4 === 1) e.drag(r(g + .7) * 12, r(g + .9) * 5); }
+      e.roam(1 / 60, [0, 0, 0], i % 50 < 30, car, t, p.a, [0, 1e9]); const v = e.view(car, t, p.a), q = locate(t, v.x, v.z, e.s ?? 600), [lo, hi] = ROAM[place]; assert.ok([v.x, v.y, v.z, v.fov, ...v.at].every(Number.isFinite));
+      assert.ok(q.d > lo - 2.6 && q.d < hi + 2.6, place + ' quer ' + q.d.toFixed(1)); assert.ok(v.y > q.q.y + ground(t, q.s, q.d) + .1, place + ' unter dem Boden'); assert.ok(e.o.every((x) => Math.abs(x) < 4000) && v.at[1] < q.q.y + CEIL + 40); last = v; }
+    far = Math.max(far, e.moved); assert.ok(e.free); e.home(); assert.ok(!e.free); const b = e.view(car, t, p.a); assert.ok(Math.hypot(b.at[0] - car.x, b.at[2] - car.z) < 1e-9); }
+  assert.ok(far > 40, 'kommt weit: ' + far); assert.ok(WASTELAND[0] < 0);
+  const t = new Track(3, false, 'reis'); t.ensure(3000); const p = t.at(500), car = { s: 500, d: 0, x: p.x, z: p.z, alt: 0 }, e = new Eye(Math.PI, .3, false); e.dist = 3; for (let i = 0; i < 40; i++) { e.zoom(1.05); e.roam(1 / 60, [0, 0, 0], true, car, t, p.a); } const a = locate(t, car.x + e.o[0], car.z + e.o[2], 500).s; assert.ok(a > 508, 'fliegt nach vorn ' + a); for (let i = 0; i < 60; i++) e.roam(1 / 60, [0, 0, 0], false, car, t, p.a); assert.ok(locate(t, car.x + e.o[0], car.z + e.o[2], 500).s > a + 1, 'Schwung');
 });

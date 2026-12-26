@@ -79,7 +79,7 @@ function boot() {
       gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
     }
     gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
-  const draw = () => (dress(), px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
+  const draw = () => (dress(), stage(), px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
     const extra = skyway || nuke; if (swap && !extra) { sel = MAD; swap = false; } vs = nuke ? art === 'race' : want.vs && !extra; fury = nuke ? art === 'fury' : want.fury && !skyway; free = nuke ? art === 'free' || (fury && long) : extra || (want.free && !vs); crowd.clear(); bursts.clear(); brands.clear(); if (fury || nuke) crowd.warm(); weather = want.weather; places = want.places; seen = '';  burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
@@ -110,10 +110,11 @@ function boot() {
   // Eine andere Zeit einstellen: Himmel, Regen und Landschaft
   const early = () => !!ERAS[era].west; let zone0 = null, rain0 = null, day0 = false;
   function epoch(n) { era = n; const E = ERAS[n]; times.set(E);  rains = E.west ? () => false : rain0; }
+  const spot = () => (photo?.free ? photo.s : car.s); // dort gelten Landschaft und Sonne: beim Auto oder bei der freien Kamera
   function air(dt, soft = dt) { // soft: Zeit für Licht und Farben, im Fotomodus läuft nur sie weiter
-    const b = track.fly ? (track.lift(car.s) > 38 ? 'himmel' : 'stadt') : track.biome(car.s + (mode === 'garage' ? 0 : 25)), hot = nuke && doom.shocked && !way, E = ERAS[era], B = E.fog && !way ? E : hot && b === 'reis' ? HEAT : LAND[b] ?? HIMMEL, k = 1 - Math.exp(-soft * (photo ? 5 : 1.3)); hue.fromArray(B.fog);
+    const b = track.fly ? (track.lift(car.s) > 38 ? 'himmel' : 'stadt') : track.biome(spot() + (mode === 'garage' || photo?.free ? 0 : 25)), hot = nuke && doom.shocked && !way, E = ERAS[era], B = E.fog && !way ? E : hot && b === 'reis' ? HEAT : LAND[b] ?? HIMMEL, k = 1 - Math.exp(-soft * (photo ? 5 : 1.3)); hue.fromArray(B.fog);
     // Tag: helle Luft, weite Sicht; vor der Stadt wird es golden und dann Nacht. Im Ödland ist es Tag bis zur Druckwelle
-    const D = E.day ?? DAY[b] ?? DAY.vorort, to = photo && photo.sun !== null ? photo.sun : mode === 'garage' || track.fly ? 0 : nuke ? +(b === 'reis' && !doom.shocked && !way) : track.sun(car.s); sun += (to - sun) * (1 - Math.exp(-soft * (nuke || photo ? 5 : 2))); if (soft > 9 || Math.abs(to - sun) < .002) sun = to; const gold = 4 * sun * (1 - sun);
+    const D = E.day ?? DAY[b] ?? DAY.vorort, to = photo && photo.sun !== null ? photo.sun : mode === 'garage' || track.fly ? 0 : nuke ? +(b === 'reis' && !doom.shocked && !way) : track.sun(spot()); sun += (to - sun) * (1 - Math.exp(-soft * (nuke || photo ? 5 : 2))); if (soft > 9 || Math.abs(to - sun) < .002) sun = to; const gold = 4 * sun * (1 - sun);
     U.uDay.value = sun; crowd.day = sun > .5; pixel.mode(nuke || !!E.west, sun > .02); if (sun > 0) blue(); if (heaven) { heaven.visible = sun > .004; heaven.position.copy(dome.position); const h = heaven.material.uniforms; h.k.value = Math.min(1, sun * 1.8); h.gold.value = Math.min(1, gold * 1.25) * (sun < .5 ? 1 : gold); h.tint.value.lerp(tone.fromArray(D.sky).multiplyScalar(1 - .3 * rainK), soft > 9 ? 1 : k); gl.setClearColor(tone.set(0x050a1a).lerp(NOON, sun * sun)); }
     hue.lerp(tone.fromArray(D.fog).lerp(DIM, .5 * rainK), sun).lerp(tone.fromArray(GOLD), gold * .7); if (nuke) hue.lerp(FLASH, doom.glare * .7); U.uHaze.value += (1 - .42 * sun * (1 - .5 * rainK) + (nuke ? 2.5 * doom.storm - .15 * doom.heat : 0) - U.uHaze.value) * k; hue.lerp(GREY, .4 * rainK * (1 - sun)); U.uFog.value.lerp(hue, k); dome.material.color.lerp(hue.fromArray(B.sky), k); times.update(dt, cam, track, car.s, !!way);
     leaves.update(dt, b === 'sakura' ? 1 - .5 * rainK : b === 'bambus' ? .12 : 0, cam.position, b === 'sakura' ? PINK : b === 'bambus' ? LEAF : null); bubbles.update(dt, sun * (b === 'strand' ? 1 : b === 'vorort' ? .12 : 0) * (1 - rainK), cam.position); ghosts.update(cam, sun * (1 - rainK) * (nuke ? 0 : .8)); flies.update(dt, pour || hot ? 0 : b === 'reis' ? 1 - sun : b === 'bambus' ? .3 : 0, cam.position);
@@ -153,12 +154,23 @@ function boot() {
   // Fotomodus: die Welt steht still, die Kamera kreist frei um das Auto. Aus der Pause und aus der Garage
   function shoot(on) {
     if (on === !!photo) return; const inn = mode === 'garage';
-    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = model.cam ? 1.9 : 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.px = px; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
-    else { const { px: p, old: o, sun: s } = photo; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (p !== px) { px = p; resize(); } cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
+    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = model.cam ? 1.9 : 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.px = px; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
+    else { const { px: p, old: o, sun: s, free: f } = photo; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== px) { px = p; resize(); } cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
     document.body.classList.toggle('photo', on); $('cd').classList.toggle('day', sun > .5); txt('cp', px ? 'Pixel' : 'Normal');
   }
+  // Zwei Finger schieben die Kamera frei durch die Welt, die Strecke wird um sie herum weitergebaut. Am Computer auch WASD oder Pfeile, Q und E
+  function wander(dt) {
+    const k = (a, b) => (has(...a) ? 1 : 0) - (has(...b) ? 1 : 0), inn = mode === 'garage';
+    photo.roam(dt, [k(['d', 'arrowright'], ['a', 'arrowleft']), k(['e'], ['q']), k(['w', 'arrowup'], ['s', 'arrowdown'])], fingers.size > 0, car, track, head(car), inn ? [car.s - 200, car.s + 150] : [0, track.finish || track.home ? track.length - 120 : 1e9]); $('cback').hidden = !photo.free; if (!inn) world.update(spot(), 2, BACK);
+  }
   function still() { const v = photo.view(car, track, head(car)); cam.up.set(0, 1, 0); cam.position.set(v.x, v.y, v.z); cam.fov = v.fov; cam.lookAt(...v.at); settle(); }
-  function frozen(dt) { world.update(car.s, 1, BACK); popK += ((own < .5 || (track.fly && track.lift(car.s) < .12) ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); still(); pose(0); air(0, dt); if (photo.sun !== null) trails.forEach((t) => (t.o.material.opacity = 1 - .9 * sun)); glare(); if (nuke) bomb(0); rain.u.uC.value.copy(cam.position); draw(); }
+  // Fotomodus: Bilder drehen sich zur Kamera, und unter dem Rand der Welt liegt weites Land bis zum Horizont
+  let land = null;
+  function stage() {
+    U.uFace.value = photo ? 1 : 0; const on = !!photo && photo.free && !track.fly; if (on && !land) { const g = new THREE.CircleGeometry(700, 48); g.rotateX(-Math.PI / 2); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); land = new THREE.Mesh(g, world.m.ground); land.frustumCulled = false; scene.add(land); }
+    if (land) { land.visible = on; if (on) { const s = spot(), P = LAND[track.biome(s)] ?? LAND.stadt; land.material = nuke || early() ? world.m.sand : world.m.ground; land.position.set(cam.position.x, track.at(s).y + Math.min(-1.8, P.l2, P.r2) - 1.4, cam.position.z); } }
+  }
+  function frozen(dt) { wander(dt); popK += ((own < .5 || (track.fly && track.lift(car.s) < .12) ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); still(); pose(0); air(0, dt); if (photo.sun !== null) trails.forEach((t) => (t.o.material.opacity = 1 - .9 * sun)); glare(); if (nuke) bomb(0); rain.u.uC.value.copy(cam.position); draw(); }
   // Tag oder Nacht nur für das Foto, danach ist wieder die Zeit der Strecke
   function noon() { photo.sun = (photo.sun ?? sun) > .5 ? 0 : 1; $('cd').classList.toggle('day', !!photo.sun); snd.start(); snd.hit(photo.sun ? 2600 : 1500, .05, .4); }
   // Scheinwerfer der anderen folgen der Kamera und dem Licht
@@ -171,11 +183,12 @@ function boot() {
     snd.hit(5200, .03, .6); setTimeout(() => snd.hit(3000, .04, .4), 70); store.set('fotos', store.get('fotos', 0) + 1);
     c.toBlob((b) => { if (!b || !photo) return; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = URL.createObjectURL(b); shotFile = new File([b], 'nightpass-' + new Date().toISOString().slice(0, 19).replace(/\D/g, '') + '.png', { type: 'image/png' }); $('pic').src = shotUrl; $('shot').hidden = false; }, 'image/png');
   }
-  // Ein Finger dreht, zwei zoomen und verschieben, am Computer zoomt das Mausrad
+  $('cback').onclick = () => { if (!photo?.free) return; photo.home(); if (mode !== 'garage') world.update(car.s, 99, BACK); air(0, 99); snd.start(); snd.hit(1800, .04, .35); };
+  // Ein Finger dreht, zwei zoomen und verschieben, am Computer zoomt das Mausrad und die rechte Taste schiebt
   const fingers = new Map();
   $('gl').addEventListener('pointerdown', (e) => { if (photo) { fingers.set(e.pointerId, [e.clientX, e.clientY]); $('camt').classList.add('off'); } });
   addEventListener('pointermove', (e) => {
-    const f = photo && fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; if (fingers.size === 1) photo.drag(dx, dy); else { const [o] = [...fingers].find(([id]) => id !== e.pointerId).slice(1), a = Math.hypot(f[0] - o[0], f[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (a > 20 && b > 20) photo.zoom(b / a); photo.shift(dx / 2, dy / 2); } f[0] = e.clientX; f[1] = e.clientY;
+    const f = photo && fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; if (fingers.size === 1) photo[e.buttons === 2 || e.shiftKey ? 'shift' : 'drag'](dx, dy); else { const [o] = [...fingers].find(([id]) => id !== e.pointerId).slice(1), a = Math.hypot(f[0] - o[0], f[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (a > 20 && b > 20) photo.zoom(b / a); photo.shift(dx / 2, dy / 2); } f[0] = e.clientX; f[1] = e.clientY;
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => fingers.delete(e.pointerId)); addEventListener('blur', () => fingers.clear());
   $('gl').addEventListener('wheel', (e) => { if (photo) photo.zoom(Math.exp(-clamp(e.deltaY, -80, 80) * .003)); }, { passive: true });
@@ -194,7 +207,7 @@ function boot() {
     const f = q.fov + v * 9 + (car.boost > 0 ? 5 : 0); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; if (view === 3) cabin().update(dt, turnOf(car), car.v, revs(), mph, model.top ? model.k ?? 0 : 1, ERAS[era].year);
   }
   function camera(dt) {
-    if (photo) return still();
+    if (photo) { wander(dt); return still(); }
     const port = cam.aspect < 1, p = car, B = model.cam ?? NEARBY;
     if (mode === 'garage') {
       // rundum drehbar: der Finger führt, danach Schwung, nach kurzer Pause dreht es von selbst weiter
@@ -510,7 +523,7 @@ function boot() {
   for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.target.id !== 'pic' && e.preventDefault()); document.addEventListener('touchmove', (e) => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => {
     const drive = mode === 'drive' || mode === 'count';
-    if (/^l$/i.test(e.key) && !e.repeat) return flick(); if (/^c$/i.test(e.key) && !e.repeat) return nextView(); if (photo) { if (e.key === 'Escape') { if ($('shot').hidden) shoot(false); else $('shot').hidden = true; } return; }
+    if (/^l$/i.test(e.key) && !e.repeat) return flick(); if (/^c$/i.test(e.key) && !e.repeat) return nextView(); if (photo) { if (e.key === 'Escape') { if ($('shot').hidden) shoot(false); else $('shot').hidden = true; } else if (/^(Arrow.*|[wasdqe])$/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); } return; }
     if (mode === 'garage' && e.key === 'ArrowLeft') pick(-1); else if (mode === 'garage' && e.key === 'ArrowRight') pick(1); else if (e.key === 'Escape' && document.body.dataset.panel) document.body.dataset.panel === 'orte' ? back() : close(); else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat && !document.body.dataset.panel) pause(mode !== 'pause');
     else if (drive && !e.repeat && /^f$/i.test(e.key)) wing();
     else if (drive && /^(Arrow|[ adswe]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
@@ -617,7 +630,7 @@ function boot() {
       frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { engines(0, false); if (photo) frozen(dt); }
   }
-  const api = { bot: null, feuer: () => fire, get state() { return { view, inside: !!dressed, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, feuer: () => fire, get state() { return { photo, view, inside: !!dressed, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse

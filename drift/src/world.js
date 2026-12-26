@@ -27,13 +27,13 @@ function atlas() {
 }
 
 class Buf {
-  constructor() { this.p = []; this.c = []; this.u = []; this.i = []; }
+  constructor() { this.p = []; this.c = []; this.u = []; this.i = []; this.b = null; }
   quad(a, b, c, d, uv = [0, 0, 1, 0, 1, 1, 0, 1], col = [1, 1, 1]) {
     const n = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); this.u.push(...uv); for (let k = 0; k < 4; k++) this.c.push(...col);
     this.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   mesh(mat) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.b) { while (this.b.length < this.p.length / 3 * 2) this.b.push(0); g.setAttribute('side', new THREE.Float32BufferAttribute(this.b, 2)); }
     g.setIndex(this.i); g.computeVertexNormals(); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
   }
 }
@@ -96,7 +96,7 @@ export class World {
     }
     const board = (i, d, h, w, ht, uv, tw, col, B = spr) => { // Bild quer zur Fahrbahn, h über der Strasse
       const n = T.node(i), a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h); if (uv.length === 2) uv = [uv[0], 0, uv[1], 0, uv[1], 1, uv[0], 1];
-      B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col);
+      B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col); B.b ??= []; while (B.b.length < (B.p.length / 3 - 4) * 2) B.b.push(0); B.b.push(-cx, -cz, cx, cz, cx, cz, -cx, -cz); // side: halbe Breite, damit sich das Bild im Fotomodus zur Kamera drehen kann
     };
     const any = () => i0 + ((r() * SEG) | 0), tint = (a = .8, b = .5) => { const v = a + r() * b; return [v, v, v * (.9 + r() * .2)]; };
     const cell = (c) => (r() < .5 ? [c / 4 + .002, (c + 1) / 4 - .002] : [(c + 1) / 4 - .002, c / 4 + .002]), pic = (n) => cellUv(n, r() < .5);
