@@ -47,9 +47,9 @@ Classic (`fixed`): Der Lenker wählt nur die Seite, das Auto stellt sich von sel
 
 Explosionen (`fireball`, `Brands` in `src/fx.js`): Blitz, Druckwelle, Feuerball, Feuersäule, schwarzer Rauch und brennende Trümmer. Die Teilchen sind kleine Flächen statt Punkte, weil das iPhone grosse Punkte abschneidet. Im Countdown schalten sich die Scheinwerfer richtig ein (`Flare`), der Schein sitzt in der Mitte der Lampen (`m.lens` in `src/car.js`).
 
-Landschaften (`src/biome.js`, `src/flora.js`): Jede gehört zum Tag oder zur Nacht (`day`). Nacht: Berg, Kirschblüten, Bambus, Stadt. Tag: Strand, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Reisfelder. Unter «Settings / Place» wählt man mit Sonne oder Mond die Zeit und daneben eine Landschaft oder zufälligen Wechsel (alle 600 m, nur innerhalb der gewählten Zeit). Kurven und Punkte sind überall gleich.
+Landschaften (`src/biome.js`, `src/flora.js`): Jede gehört zum Tag oder zur Nacht (`day`). Nacht: Berg, Kirschblüten, Bambus, Stadt. Tag: Strand, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Reisfelder. Unter «Settings / Place» wählt man mit Sonne oder Mond alle Orte einer Zeit. Der Knopf daneben öffnet die Liste (`#orte`), dort lassen sich beliebige Orte an- und abwählen, auch gemischt aus Tag und Nacht. Alle 600 m kommt ein anderer davon (`zones`). In einer gemischten Auswahl kommen erst alle Orte der einen Zeit, dann alle der anderen. Kurven und Punkte sind überall gleich.
 
-Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die Sonne steht. Tagesstrecken sind eben. Vor der Stadt geht die Sonne unter, dort ist immer Nacht, und die Garage liegt in der Stadt. Am Tag sind Scheinwerfer und Strassenlampen aus, dafür haben die Autos Schatten. Auch 1955 und die Reisfelder vor der Atombombe liegen am Tag. Pixel Art hat dafür eigene Farben (`SUN` in `src/pixel.js`).
+Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die Sonne steht. Bei gemischten Orten geht sie auf den letzten Metern der Nacht auf und auf den ersten wieder unter (`DUSK`). Am Tag ist die Strecke eben. Vor der Stadt geht die Sonne unter, dort ist immer Nacht, und die Garage liegt in der Stadt. Am Tag sind Scheinwerfer und Strassenlampen aus, dafür haben die Autos Schatten. Auch 1955 und die Reisfelder vor der Atombombe liegen am Tag. Pixel Art hat dafür eigene Farben (`SUN` in `src/pixel.js`).
 
 Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, Windräder auf glänzenden Hügeln und Seifenblasen (`Bubbles`). Dort regnet es nie (`dryBeach` in `src/weather.js`).
 
@@ -63,7 +63,7 @@ An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
-Fotomodus (`src/photo.js`, `shoot` in `src/main.js`): aus der Pause oder mit der Kamera in der Garage. Alles steht still, ein Finger dreht, zwei zoomen und verschieben. Die Kamera bleibt vor Häusern und Felswand (`SPACE`). Das Bild wird gross gezeichnet und am Handy über das Teilen-Menü gesichert, sonst als Datei.
+Fotomodus (`src/photo.js`, `shoot` in `src/main.js`): aus der Pause oder mit der Kamera in der Garage. Alles steht still, ein Finger dreht, zwei zoomen und verschieben. Die Kamera bleibt vor Häusern und Felswand (`SPACE`). Der Knopf mit Sonne oder Mond (`noon`) schaltet nur für das Foto auf Tag oder Nacht, danach gilt wieder die Zeit der Strecke. Das Bild wird gross gezeichnet und am Handy über das Teilen-Menü gesichert, sonst als Datei.
 
 Lichtknopf (`flick`): neben der Pause, in der Garage und im Fotomodus, am Computer Taste L. Ohne Knopfdruck schaltet das Licht von selbst: nachts an, am Tag aus. Mit dem nächsten Start gilt wieder das.
 

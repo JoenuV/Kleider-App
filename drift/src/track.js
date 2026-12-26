@@ -1,17 +1,19 @@
 import { rng } from './rng.js';
-import { BIOMES, ZONE, SCENE, zones, profile, hill, bay } from './biome.js';
+import { BIOMES, ZONE, SCENE, zones, chosen, timeOf, profile, hill, bay } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
 export const HALF_W = 6; // halbe Strassenbreite
 export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
+const DUSK = 230; // Meter für Sonnenaufgang und Sonnenuntergang
+const soft = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const MAX_A = 1.3; // Heading bleibt begrenzt, damit sich die Strecke nie kreuzt
 
 export { rng };
 
 export class Track {
-  constructor(seed, race = false, place = 'berg', day = false) { // day: gilt nur bei «zufall», sonst entscheidet die Landschaft
-    this.r = rng(seed); this.seed = seed; this.day = race !== 'street' && (BIOMES[place] ? !!BIOMES[place].day : day); this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : [], this.day); this.mixed = place === 'zufall';
+  constructor(seed, race = false, place = 'berg', day = false) { // place: Name, «zufall» oder eigene Auswahl. day: gilt nur bei «zufall», sonst entscheidet die Landschaft
+    this.r = rng(seed); this.seed = seed; const all = race === 'street' ? ['stadt'] : chosen(place, race ? ['stadt'] : [], day); this.day = timeOf(all); this.zone = zones(seed, all); this.mixed = all.length > 1; // day: true Tag, false Nacht, 'beide'
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
@@ -41,12 +43,18 @@ export class Track {
   profile(s) { return profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
   // Sonne bei Meter s: 1 am Tag, vor der Stadt geht sie unter
-  sun(s) { if (!this.day) return 0; const u = Math.max(0, Math.min(1, ((this.city ?? Infinity) - 30 - s) / 330)); return u * u * (3 - 2 * u); }
+  // Wechseln Tag und Nacht, geht sie auf den letzten Metern der Nacht auf und auf den ersten wieder unter. Am Strand ist es so immer hell
+  sun(s) {
+    if (!this.day) return 0; const home = soft(((this.city ?? Infinity) - 30 - s) / 330); return this.day === true ? home : Math.min(home, soft(1 - this.dusk(s) / DUSK));
+  }
+  bright(z) { return !!BIOMES[this.biome(z * ZONE + 1)]?.day; }
+  // Meter bis zur nächsten Zone am Tag, 0 = mittendrin
+  dusk(s) { const z = Math.floor(s / ZONE), m = s - z * ZONE; return this.bright(z) ? 0 : Math.min(this.bright(z - 1) ? m : Infinity, this.bright(z + 1) ? ZONE - m : Infinity); }
   // Gefälle bei Meter s, je nach Landschaft. Am Tag ist alles flach, so bleibt das Meer überall gleich hoch
   fall(s) {
-    if (this.day) return 0;
+    if (this.day === true) return 0; const calm = this.day ? soft(this.dusk(s) / 140) : 1; if (!calm) return 0;
     const flat = this.level === undefined ? 1 : Math.max(0, Math.min(1, 1 - (s - this.level) / 120)), g = profile((q) => this.land(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
-    return (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g;
+    return (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g * calm;
   }
   // Zeitsprung: gleiche Kurven, andere Landschaft. Ab Meter `from` wird die Höhe neu gerechnet, danach muss die Welt neu gebaut werden
   shift(zone, from, west = false, day = false) {

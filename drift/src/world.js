@@ -55,7 +55,7 @@ export class World {
   sunny() { this.m.aero ??= aeroMat(beachTex()); this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
-    const w0 = this.warmed ??= {}, key = this.track.day ? 'tag' : 'nacht'; if (w0[key] || !(this.track.mixed || this.track.waste)) return; w0[key] = true; if (this.track.day) this.sunny(); this.m.flora ??= spriteMat(floraTex()); this.m.city ??= cityMat(cityTex()); this.m.town ??= cityMat(suburbTex()); if (this.track.waste) this.m.ruin ??= ruinMat(this.m.city.uniforms.tMap.value); const w = this.warm = new THREE.Group(); w.n = 4;
+    const w0 = this.warmed ??= {}, key = String(this.track.day); if (w0[key] || !(this.track.mixed || this.track.waste)) return; w0[key] = true; if (this.track.day) this.sunny(); this.m.flora ??= spriteMat(floraTex()); this.m.city ??= cityMat(cityTex()); this.m.town ??= cityMat(suburbTex()); if (this.track.waste) this.m.ruin ??= ruinMat(this.m.city.uniforms.tMap.value); const w = this.warm = new THREE.Group(); w.n = 4;
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
