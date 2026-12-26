@@ -2,7 +2,7 @@
 
 Offline-Driftspiel im Manga-Stil für Handy und Computer.
 
-- Spielen: https://joenuv.github.io/Kleider-App/drift/
+- Spielen: https://joenuv.github.io/project/drift/
 - `drift/`: Quellcode, Tests und ausführliche Anleitung ([drift/README.md](drift/README.md))
 - `public/`: die fertige Webseite. `public/drift/` wird erzeugt, `public/index.html` leitet auf das Spiel weiter, `public/sw.js` räumt den Offline-Speicher der App auf, die früher hier lief
 
