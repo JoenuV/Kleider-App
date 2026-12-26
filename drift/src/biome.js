@@ -33,14 +33,15 @@ export function chosen(place = 'berg', ohne = [], day = false) {
 }
 // Tageszeit einer Auswahl: true Tag, false Nacht, 'beide' wechselt unterwegs
 export const timeOf = (list) => { const n = list.filter(isDay).length; return n === 0 ? false : n === list.length ? true : 'beide'; };
-// Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. Bei Tag und Nacht gemischt
-// kommen erst alle der einen Zeit, dann alle der anderen. Eine einzelne dauert dann zwei Zonen, damit die Sonne nicht dauernd springt
+// Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. Bei Tag und Nacht gemischt kommen die Orte
+// einer Zeit zusammen: mindestens BLOCK Zonen am Stück, und beide Zeiten dauern ähnlich lange, auch wenn eine nur einen Ort hat
+export const BLOCK = 3;
 export function zones(seed, all) {
   if (all.length < 2) return () => all[0];
-  const r = rng(seed ^ 0x5eed), list = [], mix = (l) => { const bag = [...l]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && list.length && nameOf(bag[0]) === nameOf(list[list.length - 1])) bag.push(bag.shift()); return bag; };
-  if (timeOf(all) !== 'beide') return (n) => { n = Math.max(0, n); while (list.length <= n) list.push(...mix(all)); return list[n]; };
-  const T = [all.filter(isDay), all.filter((c) => !isDay(c))]; let k = r() < .5 ? 0 : 1;
-  return (n) => { n = Math.max(0, n); while (list.length <= n) { const l = T[k]; k = 1 - k; list.push(...(l.length > 1 ? mix(l) : [l[0], l[0]])); } return list[n]; };
+  const r = rng(seed ^ 0x5eed), list = [], mix = (l) => { const bag = [...l]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } return bag; };
+  const deck = (l) => { let bag = [], last = null; return () => { if (!bag.length) { bag = mix(l); if (bag.length > 1 && nameOf(bag[0]) === last) bag.push(bag.shift()); } const c = bag.shift(); last = nameOf(c); return c; }; }; // zieht Karten, neu gemischt wird erst, wenn alle dran waren
+  const T = timeOf(all) === 'beide' ? [all.filter(isDay), all.filter((c) => !isDay(c))] : [all], D = T.map(deck), most = Math.max(...T.map((l) => l.length)), N = T.map((l) => Math.max(BLOCK, l.length, Math.ceil(most * .7))); let k = T.length > 1 && r() < .5 ? 1 : 0;
+  return (n) => { n = Math.max(0, n); while (list.length <= n) { for (let i = 0; i < N[k]; i++) list.push(D[k]()); k = (k + 1) % T.length; } return list[n]; };
 }
 const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];
 // Abwechslung am Berg: jeder 60-m-Abschnitt kann eine Szene haben (src/hill.js), dafür wird das Gelände ebener

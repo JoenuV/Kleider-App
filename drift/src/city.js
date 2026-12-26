@@ -49,7 +49,7 @@ export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
     const p = T.node(i), q = T.node(i + 1), s = i * STEP, z = s + STEP, m = s + 1, strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
     strip(road, -W, 0, W, 0, [-W, s, W, s, W, z, -W, z], [1, goal(m) ? 2 : zebra(m) ? 3 : 1, 2]);
     for (const g of shop ? [-1] : [-1, 1]) { const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
-      strip(solid, a, 0, a + g * .02, .16, undefined, [.5, .52, .58]); strip(solid, a + g * .02, .16, w, .18, undefined, pave); strip(solid, w, .1, w + g * 26, .1, undefined, [.03, .035, .06]);
+      strip(solid, a, 0, a + g * .02, .16, undefined, [.5, .52, .58]); strip(solid, a + g * .02, .16, w, .18, undefined, pave); strip(solid, w, .1, w + g * 26, .1, undefined, [.13, .145, .19]);
       const gate = shop && s - T.home >= 18 && s - T.home < 50; // gegenüber dem Laden offen, dort steht das Auto der Garage
       if (!gate) for (const h of [.5, .8]) strip(solid, o, h, o, h + .11, undefined, h > .6 ? [.8, .82, .86] : [.62, .64, .7]); // Geländer am Trottoir
       if (i % 2 === 0 && !gate) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .82, c[2] + f[1]], [c[0], c[1] + .82, c[2]], undefined, [.6, .62, .68]); }
@@ -69,6 +69,8 @@ export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
       const y = far ? 0 : 4.5; if (!far) { const k = (r() * 8) | 0; quad(...l, 0, 4.5, cell((k % 4) * 512, 1024 + (k >> 2) * 256, 512, 256), [1, 1, 1]); }
       for (let h = y; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
       const sd = g < 0 ? [c, a] : [a, c]; for (let h = 0; h < H; h += 40) quad(...sd, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // Stirnseite zum Fahrer
+      const z = pt(T.node(j), B, .1), at = (o, y) => [o[0], o[1] + y, o[2]]; for (const [m, n] of g < 0 ? [[b, z], [z, c]] : [[z, b], [c, z]]) for (let h = 0; h < H; h += 40) quad(m, n, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // andere Seite und Rückwand, von der Strasse unsichtbar, aber nicht für die freie Kamera
+      solid.quad(at(a, H - .02), at(b, H - .02), at(z, H - .02), at(c, H - .02), undefined, far ? [.17, .19, .25] : [.2, .22, .27]); for (const [m, n] of [[a, b], [b, z], [z, c], [c, a]]) solid.quad(at(m, H - .1), at(n, H - .1), at(n, H + .5), at(m, H + .5), undefined, [.11, .13, .18]);
       if (!far) { quad(...l, H, H + .5, [.002, .497, .003, .4975], [.5, .5, .5]);
         if (r() < .75) { const m = Math.min(j - 1, i + 1 + ((r() * (w - 1)) | 0)), k = (r() * 16) | 0, h = 4.8 + r() * 2.5, z = 1.2 + r() * .5, u = cell(k * 128, 1536, 128, 512), e0 = g < 0 ? D + .1 : D - .1 - z, A = pt(T.node(m), e0, 0), E = pt(T.node(m), e0 + z, 0); quad(A, E, h, h + z * 3.6, u, [1.1, 1.1, 1.1]); const f = (o) => [o[0] + Math.sin(T.node(m).a) * .08, o[1], o[2] - Math.cos(T.node(m).a) * .08]; quad(f(E), f(A), h, h + z * 3.6, u, [1.1, 1.1, 1.1]); }
         if (r() < .3) { const k = (r() * 16) | 0, u = cell(k * 128, 1536, 128, 512); const m = i + 1, A = pt(T.node(m), D - g * .12, 0), E = pt(T.node(Math.min(j, m + 1)), D - g * .12, 0); if (H > 13) quad(...(g < 0 ? [A, E] : [E, A]), H - 8, H - 1.4, u, [1.1, 1.1, 1.1]); } }

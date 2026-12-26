@@ -9,10 +9,11 @@ import { GATE } from './physics.js';
 import { ZONE, WASTE } from './biome.js';
 import { buildWaste } from './waste.js';
 import { floraTex, cellUv, crown } from './flora.js';
-import { beachTex, buildBeach } from './beach.js';
+import { beachTex, buildBeach, SEA } from './beach.js';
 import { buildSky, skyMats } from './sky.js';
 
 const SEG = 30; // Knoten je Abschnitt
+const RIM = [34, 46, 56, 72, 100]; // Meter ab der Strassenmitte: Rand des Geländes, Reisfeld und Waldstreifen, dann der Abhang
 export const BACK = 330; // Sichtweite nach hinten, wenn die Kamera das Auto von vorn zeigt
 
 // Bäume und Schilder werden als Tuschezeichnung in einen Atlas gemalt.
@@ -68,7 +69,7 @@ export class World {
     if (T.fly) { this.m.city ??= cityMat(cityTex(), 1); this.air ??= skyMats(spriteMat); }
     if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
-      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), G = new THREE.Group(); const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
+      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
       if (shop) { const own = new Buf(); buildShop(T, { solid, city: own, spr }); G.add(own.mesh(this.m.shop), spr.mesh(this.m.sprite)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }
@@ -86,6 +87,7 @@ export class World {
       if (A.w > .12 || B.w > .12) { const c = 2.6 - A.w, f = 2.6 - B.w; wall.quad(pt(p, W, 0), pt(p, W + .25, A.w), pt(q, W + .25, B.w), pt(q, W, 0), [c, s, 2.6, s, 2.6, e, f, e]); wall.quad(pt(p, W + .25, A.w), pt(p, W + .8, A.w + .02), pt(q, W + .8, B.w + .02), pt(q, W + .25, B.w), [2.6, s, 2.7, s, 2.7, e, 2.6, e]); }
       if (bio === 'reis') for (const g of [-1, 1]) { const o = g * W; strip(ground, o, 0, o + g * 1.4, -.55, undefined, EARTH); strip(rice, o + g * 1.4, -.55, o + g * 40, -.6, [o + g * 1.4, s, o + g * 40, s, o + g * 40, e, o + g * 1.4, e]); }
       else { if (A.w <= .12) strip(ground, W, 0, W + .8, 0, undefined, EARTH); slope(ground, W + .8, W + 8); slope(ground, W + 8, W + 28); if (!sun) strip(ground, -W, 0, -W - 1.2, -.1, undefined, EARTH); if (!sun) { slope(ground, -W - 1.2, -W - 9); slope(ground, -W - 9, -W - 28); } }
+      if (!dry && !T.fly && i % 2 === 0) this.rim(T, i, pt, ground, (j, g) => (bio === 'reis' ? -.6 : gy(j, g * RIM[0])), EARTH, sun ? [1] : [-1, 1], 2);
       // Leitplanke, im Bambuswald stattdessen beidseits ein Zaun
       for (const f of [-1, 1]) {
         if (bio === 'bambus') { const o = f * (W + (f > 0 && Math.max(A.w, B.w) > .12 ? -.03 : .04)); strip(fence, o, -.05, o + f * .04, 1.5, [0, s, 1.5, s, 1.5, e, 0, e]); continue; }
@@ -103,6 +105,7 @@ export class World {
     const tube = (i, d, h0, h1, R0, col, R1 = R0, N = 6, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a); for (let j = 0; j < N; j++) { const a = j / N * 6.2832, b = (j + 1) / N * 6.2832, P = (t, h, R) => { const o = pt(n, d + Math.cos(t) * R, h), z = Math.sin(t) * R + off; return [o[0] + f * z, o[1], o[2] + g * z]; }; solid.quad(P(a, h0, R0), P(b, h0, R0), P(b, h1, R1), P(a, h1, R1), undefined, col.map((c) => c * (.72 + .38 * Math.sin(a + 2.4)))); } };
     const beam = (i, d0, d1, h0, h1, H, t, col, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) solid.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); solid.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); solid.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
+    if (sun && !T.fly) { if (T.biome(S0 - 1) !== 'strand' && S0 > 0) this.coast(T, i0, -1, pt, ground, SEA); if (T.biome(S0 + SEG * STEP + 1) !== 'strand') this.coast(T, i0 + SEG, 1, pt, ground, SEA); }
     const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea }; if (dry) { this.m.city ??= cityMat(cityTex(), 1); this.m.ruin ??= ruinMat(this.m.city.uniforms.tMap.value); buildWaste(bio, { ...ctx, ground, city: dead, Buf }, G); } else this[bio](ctx);
     for (const c of T.corners) if (c.radius < 82 && c.end > S0 && c.s < S0 + SEG * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
       const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; if (scene === 'rast' && c.dir > 0) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
@@ -113,6 +116,17 @@ export class World {
     if (town.i.length) G.add(town.mesh(this.m.town ??= cityMat(suburbTex())));
     if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex())));
     this.gate(G, i0, pt); return G;
+  }
+  // Rand der Landschaft: hinter dem Gelände geht der Boden weiter und fällt dann ab, bis er im weiten Land verschwindet. So sieht die freie Kamera nie ins Leere
+  rim(T, i0, pt, ground, edge, col, sides, n = SEG) {
+    const reis = (s) => T.biome(Math.max(0, s)) === 'reis', far = (s) => { const z = Math.floor(s / ZONE) * ZONE, m = s - z; return reis(s) ? 0 : Math.min(1, (reis(z - 1) ? m : 99) / 60, (reis(z + ZONE) ? ZONE - m : 99) / 60); };
+    for (let i = i0; i < i0 + n; i += 2) for (const g of sides) { const H = (j) => { const s = Math.min(j, i0 + n) * STEP, k = far(Math.min(s, (i0 + n) * STEP - .1)), e = edge(Math.min(j, i0 + n), g), h = e + ((e - 1.5) - e) * k + (-.6 - e) * (1 - k); return [e, h, h - .5, h - 9, h - 62]; }, a = T.node(i), b = T.node(i + 2), A = H(i), B = H(i + 2);
+      for (let q = T.biome(i * STEP + .1) === 'reis' ? 1 : 0; q < 4; q++) ground.quad(pt(a, g * RIM[q], A[q]), pt(a, g * RIM[q + 1], A[q + 1]), pt(b, g * RIM[q + 1], B[q + 1]), pt(b, g * RIM[q], B[q]), undefined, col); }
+  }
+  // Küste, wo das Meer zu Ende ist: ein flacher Damm quer zur Strasse, dahinter fällt er ab. dir: 1 am Ende des Strandes, -1 am Anfang
+  coast(T, i, dir, pt, ground, sea) {
+    const n = T.node(i), P = (d, f, h) => { const p = pt(n, d, h); return [p[0] + Math.sin(n.a) * f * dir, p[1], p[2] - Math.cos(n.a) * f * dir]; }, L = [[-1, sea - .4], [9, .7], [16, .4], [34, -9], [70, -62]], D = [-RIM[0], -60, -100, -160, -240, -345];
+    for (let k = 0; k < D.length - 1; k++) for (let q = 0; q < L.length - 1; q++) { const [f0, h0] = L[q], [f1, h1] = L[q + 1]; ground.quad(P(D[k], f0, h0), P(D[k + 1], f0, h0), P(D[k + 1], f1, h1), P(D[k], f1, h1)); }
   }
   berg(o) {
     const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg

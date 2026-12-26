@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng } from './rng.js';
 
 export const SUN_AT = [.441, -.897]; // Richtung der Sonne (x, z), am Himmel steht sie dort, wo nachts der Mond steht
-// Himmel: tiefes Blau, glänzende Wolken, geschwungene Lichtbänder, grüne Hügel, Windräder, Glastürme und Ballone am Horizont
+// Himmel: tiefes Blau, glänzende Wolken, geschwungene Lichtbänder, grüne Hügel, Glastürme und Ballone am Horizont
 export function daySky() {
   const C = document.createElement('canvas'); C.width = 4096; C.height = 1024; const x = C.getContext('2d'), r = rng(88), H = 560, wrap = (f) => { for (const o of [0, -4096, 4096]) { x.save(); x.translate(o, 0); f(); x.restore(); } };
   const g = x.createLinearGradient(0, 0, 0, H); for (const [p, c] of [[0, '#0b5fc4'], [.3, '#1f8ae6'], [.62, '#5cbcf5'], [.86, '#b4e8fc'], [1, '#e6f9ff']]) g.addColorStop(p, c); x.fillStyle = g; x.fillRect(0, 0, 4096, H); x.fillStyle = '#c4ecf6'; x.fillRect(0, H, 4096, 1024 - H);
@@ -15,7 +15,7 @@ export function daySky() {
   for (let i = 0; i < 12; i++) cloud(i * 341 + r() * 160, 250 + r() * 190, 42 + r() * 62); for (let i = 0; i < 16; i++) cloud(r() * 4096, 470 + r() * 40, 16 + r() * 20);
   const ridge = (base, amp, top, bot, f, ph) => { const q = x.createLinearGradient(0, base - amp, 0, base); q.addColorStop(0, top); q.addColorStop(1, bot); x.fillStyle = q; x.beginPath(); x.moveTo(0, 720); for (let i = 0; i <= 4096; i += 8) { const t = i / 4096 * 6.2832; x.lineTo(i, base - amp * (.5 + .3 * Math.sin(t * f + ph) + .2 * Math.sin(t * (f * 2 + 1) + 1.3))); } x.lineTo(4096, 720); x.fill(); };
   ridge(556, 74, '#a5dff0', '#c9eff8', 7, 0); for (let i = 0; i < 46; i++) { const X = [500, 2500, 3500][i % 3] + (r() - .5) * 420, w = 10 + r() * 22, h = 24 + r() * r() * 110, q = x.createLinearGradient(X, 0, X + w, 0); q.addColorStop(0, '#eafcff'); q.addColorStop(.45, '#a6def2'); q.addColorStop(1, '#6fbfe0'); x.fillStyle = q; x.beginPath(); x.roundRect?.(X, 556 - h, w, h + 20, [w / 2, w / 2, 0, 0]); x.fill(); } // Glastürme
-  ridge(570, 62, '#a8e070', '#5cb84a', 9, 2); for (let i = 0; i < 26; i++) { const X = r() * 4096, h = 46 + r() * 46, a = r() * 2; x.strokeStyle = '#ffffff'; x.lineCap = 'round'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(X, 552); x.lineTo(X, 552 - h); for (let k = 0; k < 3; k++) { x.moveTo(X, 552 - h); x.lineTo(X + Math.cos(a + k * 2.094) * h * .55, 552 - h + Math.sin(a + k * 2.094) * h * .55); } x.stroke(); }
+  ridge(570, 62, '#a8e070', '#5cb84a', 9, 2);
   ridge(584, 44, '#c6f07c', '#6cc650', 13, 4);
   for (const [X, Y, z, c] of [[930, 300, 34, '#ff7d3c'], [1190, 380, 20, '#ff4f8e'], [2870, 260, 38, '#28c3d6'], [3120, 370, 22, '#ffc233'], [3890, 330, 27, '#8a6be0']]) { for (let k = 0; k < 5; k++) { x.fillStyle = k % 2 ? '#ffffff' : c; const w = z * (1 - k * .21); x.beginPath(); x.ellipse(X, Y, w, z * 1.12, 0, 0, 7); x.fill(); } x.strokeStyle = '#7a5a3a'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X - z * .5, Y + z); x.lineTo(X - z * .16, Y + z * 1.62); x.moveTo(X + z * .5, Y + z); x.lineTo(X + z * .16, Y + z * 1.62); x.stroke(); x.fillStyle = '#9a6a3c'; x.fillRect(X - z * .18, Y + z * 1.6, z * .36, z * .28); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(X - z * .36, Y - z * .45, z * .22, z * .38, .4, 0, 7); x.fill(); } // Heissluftballone
   const q = x.createLinearGradient(0, 540, 0, 640); q.addColorStop(0, 'rgba(214,244,252,0)'); q.addColorStop(1, 'rgba(208,242,250,1)'); x.fillStyle = q; x.fillRect(0, 540, 4096, 484);

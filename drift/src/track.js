@@ -5,7 +5,7 @@ import { ZONE, SCENE, zones, chosen, timeOf, nameOf, isDay, profile, hill, bay }
 export const STEP = 2; // Meter pro Knoten
 export const HALF_W = 6; // halbe Strassenbreite
 export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
-const DUSK = 230; // Meter für Sonnenaufgang und Sonnenuntergang
+const DUSK = 280; // Meter für Sonnenaufgang und Sonnenuntergang
 const soft = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const MAX_A = 1.3; // Heading bleibt begrenzt, damit sich die Strecke nie kreuzt
 
@@ -44,13 +44,12 @@ export class Track {
   profile(s) { return profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
   // Sonne bei Meter s: 1 am Tag, vor der Stadt geht sie unter
-  // Wechseln Tag und Nacht, geht sie auf den letzten Metern der Nacht auf und auf den ersten wieder unter.
+  // Wechseln Tag und Nacht, geht sie um die Grenze herum auf oder unter, je zur Hälfte in beiden Orten
   sun(s) {
-    if (!this.day) return 0; const home = soft(((this.city ?? Infinity) - 30 - s) / 330); return this.day === true ? home : Math.min(home, soft(1 - this.dusk(s) / DUSK));
+    if (!this.day) return 0; const home = soft(((this.city ?? Infinity) - 30 - s) / 330); if (this.day === true) return home;
+    const z = Math.floor(s / ZONE), m = s - z * ZONE, day = this.bright(z), edge = Math.min(this.bright(z - 1) !== day ? m : Infinity, this.bright(z + 1) !== day ? ZONE - m : Infinity); return Math.min(home, soft(.5 + (day ? 1 : -1) * edge / DUSK));
   }
   bright(z) { return z * ZONE < (this.city ?? Infinity) && this.light(this.zoneAt(z)); }
-  // Meter bis zur nächsten Zone am Tag, 0 = mittendrin
-  dusk(s) { const z = Math.floor(s / ZONE), m = s - z * ZONE; return this.bright(z) ? 0 : Math.min(this.bright(z - 1) ? m : Infinity, this.bright(z + 1) ? ZONE - m : Infinity); }
   // Am Meer ist alles flach, vorher läuft das Gefälle aus. Danach bleibt es noch so weit eben, wie das Meer in Kurven reicht, sonst läge es über der Strasse
   calm(s) { const z = Math.floor(s / ZONE), m = s - z * ZONE, sea = (n) => this.biome(n * ZONE + 1) === 'strand'; return sea(z) ? 0 : (sea(z - 1) ? soft((m - 460) / 140) : 1) * (sea(z + 1) ? soft((ZONE - m) / 140) : 1); }
   // Gefälle bei Meter s, je nach Landschaft
