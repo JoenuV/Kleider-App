@@ -23,13 +23,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: drift/package-lock.json
       - run: npm ci
+        working-directory: drift
       - run: npm test
-      - run: npm run build
+        working-directory: drift
+      # Die gebaute Seite muss zum Quellcode passen
+      - run: npm run build && git diff --exit-code -- . ../public
+        working-directory: drift
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          path: dist
+          path: public
 
   deploy:
     # Only the main branch is published to GitHub Pages.
