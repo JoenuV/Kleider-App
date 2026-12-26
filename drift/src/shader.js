@@ -29,7 +29,7 @@ vec3 sunlit(vec3 c,vec3 p){vec3 L=p-uCar;vec2 q=L.xz-vec2(.34,-.24);float z=dot(
  float b=max(-dot(L,uF),0.);c+=vec3(.5,.03,.03)*uBrake*smoothstep(1.9,2.8,b)*exp(-max(b-2.,0.)/3.)*exp(-dot(L.xz,uR.xz)*dot(L.xz,uR.xz)/3.)*smoothstep(1.,0.,abs(L.y))*.5;
  if(uBlaze>.01)c+=vec3(1.,.5,.14)*.35*min(1.25,uBlaze*exp(-dot(L,L)/48.));return c*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay));} // am Abend golden
 vec3 lit(vec3 c,vec3 p,float n){if(uDay<.002)return litN(c,p,n);vec3 d=sunlit(sunny(c),p);return uDay>.998?d:mix(litN(c,p,n),d,uDay);}
-vec3 raw(vec3 c,vec3 p){if(uDay>.998)return sunlit(c*(1.-.16*uWet),p);return mix(litN(c*vec3(.2,.23,.33),p,.5),sunlit(c,p),uDay);} // für hell gemalte Tagesbilder
+vec3 raw(vec3 c,vec3 p){if(uDay>.998)return sunlit(c*(1.-.16*uWet),p);return mix(litN(c*vec3(.31,.38,.56),p,.5),sunlit(c,p),uDay);} // für hell gemalte Tagesbilder
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*mix(.0058,.0082,uWet)*uHaze,1.6)));}
 `;
 const vs = `attribute vec3 color; attribute vec2 side; uniform float uFace; uniform vec3 uCam; varying vec3 vP,vC,vN; varying vec2 vU;
@@ -91,11 +91,12 @@ export const fenceMat = () => mat(`
  float b=min(min(abs(h-.28),abs(h-.82)),abs(h-1.3)); c=mix(c,vec3(.03,.035,.03),smoothstep(.085,.075,b)); c=mix(c,vec3(.55,.50,.27)*(.8+.3*step(.0,q)),smoothstep(.058,.05,b));
  c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`);
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
-export const cityMat = (map) => mat(`
+export const cityMat = (map, pale = 0) => mat(`
  vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5),e=mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l));
  if(uDay>.002){float w=step(.93,t.r)*step(.74,t.g)*step(.16,t.g-t.b)*step(.42,t.b),y=step(.5,fract((vP.x+vP.z)*.22+vP.y*.3)); // am Tag spiegeln die Fenster den Himmel
-  vec3 d=mix(sunny(c),min(c,1.),smoothstep(.62,.8,l)); d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
- gl_FragColor=vec4(e,1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+  vec3 d=mix(mix(sunny(c),min(vec3(1.),sunny(c)*1.25+vec3(.17,.165,.15)*smoothstep(.03,.12,l)),uPale),min(c,1.),smoothstep(.62,.8,l)); // die dunkle Stadt wird am Tag heller
+  d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
+ gl_FragColor=vec4(e,1.);`, { uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;' });
 // Zerstörte Stadt: dieselben Fassaden, aber russig, die meisten Fenster schwarz, in einzelnen brennt es
 export const ruinMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)),w=smoothstep(.5,.62,l),y=vU.y*80.; vec2 q=vec2(floor(vU.x*48.),floor(y/3.2)); float h=h1(q+floor(vC.g*97.)*3.1),n=vn(vec2(vP.x+vP.z,y)*.35),m=vn(vec2(vP.x-vP.z,y)*1.7);
@@ -116,10 +117,19 @@ export const groundMat = () => mat(`
  vec3 o=lit(c,vP,n); if(uDay>.002){vec3 g=mix(vec3(.30,.56,.15),vec3(.54,.78,.24),m);o=mix(o,sunlit(g*mix(1.,.84,step(.6,n))*(1.-.18*uWet),vP),uDay);}
  gl_FragColor=vec4(fog(o,vP),1.);`);
 export const spriteMat = (map) => mat(`
- vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; gl_FragColor=vec4(fog(lit(t.rgb*vC,vP,.5),vP),1.);`,
+ vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; vec3 c=t.rgb*vC; c*=mix(vec3(1.),vec3(1.5,1.4,.85),uDay*step(t.r,t.g)*step(t.b*.9,t.g)*(1.-smoothstep(.28,.6,t.g))); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, // am Tag ist das Laub frischer
+
  { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+// Weites Land unter dem Horizont am Tag: Felder, Hecken und Wäldchen, verschwindet im Dunst. Nachts unsichtbar, dort liegen die Lichter der Stadt
+export const landMat = () => Object.assign(mat(`
+ vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.); g.x+=h1(vec2(floor(g.y),3.))*.8; vec2 i=floor(g),f=fract(g); float D=distance(vP,uCam),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);
+ vec3 c=h<.3?vec3(.50,.76,.26):h<.55?vec3(.40,.66,.22):h<.75?vec3(.62,.80,.30):h<.9?vec3(.80,.80,.38):vec3(.45,.74,.70); c*=1.-.1*step(.5,fract(q.x*.35+h*7.))*smoothstep(140.,50.,D); c=mix(c,vec3(.24,.46,.18),smoothstep(1.6,1.1,e)*.8);
+ c=mix(c,mix(vec3(.17,.38,.17),vec3(.26,.50,.20),step(.5,vn(q*.22))),smoothstep(.60,.64,w+.05*vn(q*.3))); gl_FragColor=vec4(fog(c*(1.-.18*uWet)*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay)),vP),smoothstep(.02,.4,uDay));`), { transparent: true, depthWrite: false });
 // Strand: Bilder in Tageslichtfarben
-export const aeroMat = (map) => mat(` vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; gl_FragColor=vec4(fog(raw(t.rgb*vC,vP),vP),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+// vC um 2: Haus oder Laterne, das Glas leuchtet nachts warm; um 3: Leuchtreklame und Riesenrad, nachts bunt
+export const aeroMat = (map) => mat(` vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; float k=step(1.5,vC.r),n=step(2.5,vC.r); vec3 a=t.rgb*(vC-k-n),c=raw(a,vP);
+ if(uDay<.998){float w=k*(1.-n)*smoothstep(.72,.82,t.b)*smoothstep(.45,.55,t.g)*smoothstep(.12,.2,t.b-t.r);c=mix(c,mix(mix(vec3(1.,.74,.36),vec3(1.,.93,.70),smoothstep(.3,.8,t.r)),a*.9,n),max(w,n)*.92*(1.-uDay));}
+ gl_FragColor=vec4(fog(c,vP),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
 // Sand mit Rippen, gegen das Wasser hin nass (vC.r)
 export const beachMat = () => mat(`
  float n=vn(vP.xz*2.6),m=vn(vP.xz*.35),D=distance(vP,uCam),r=step(.62,fract(dot(vP.xz,vec2(.5,.86))*1.1+vn(vP.xz*.5)*2.2)); vec3 c=mix(vec3(.93,.82,.58),vec3(1.,.93,.72),m); c*=1.-.09*r*smoothstep(45.,12.,D); c*=1.-.12*step(.8,n)*smoothstep(30.,8.,D);
@@ -128,7 +138,7 @@ export const beachMat = () => mat(`
 const water = `vec3 sea(vec3 P,float D){vec3 V=P-uCam;float a=vn(P.xz*.16+uT*vec2(.10,.16)),b=vn(P.xz*.55-uT*vec2(.22,.12)),k=abs(vn(P.xz*.42+uT*.13)-.5);
  vec3 d=mix(vec3(.10,.74,.78),vec3(.05,.47,.82),smoothstep(24.,170.,D)); d=mix(d,d*1.14+.03,step(.55,a)); d+=vec3(.20,.22,.18)*smoothstep(.035,.01,k)*smoothstep(75.,18.,D); d+=vec3(.55)*step(.86,b)*smoothstep(130.,50.,D);
  float q=max(dot(normalize(V.xz),vec2(.441,-.897)),0.); d+=vec3(1.,.96,.8)*exp(-(1.-q)*60.)*step(.6,vn(P.xz*vec2(.9)+uT*.7))*.55;
- vec3 e=vec3(.02,.07,.15)+vec3(.05,.08,.12)*step(.6,a)+vec3(.7,.42,.22)*exp(-(1.-q)*40.)*step(.55,b)*.6; return mix(e,d*(1.-.2*uWet),uDay);}`;
+ vec3 e=vec3(.03,.10,.21)+vec3(.05,.09,.14)*step(.6,a)+vec3(.10,.16,.24)*smoothstep(.035,.01,k)*smoothstep(60.,12.,D)+(vec3(.7,.42,.22)*4.*uDay*(1.-uDay)+vec3(.62,.74,.92)*(1.-uDay))*exp(-(1.-q)*70.)*step(.5,b)*.75; return mix(e,d*(1.-.2*uWet),uDay);}`;
 export const seaMat = () => mat(` gl_FragColor=vec4(fog(sea(vP,distance(vP,uCam)),vP),1.);`, { head: water });
 // Ufer: uv.x = Meter ab der Wasserlinie, Wellen laufen aus und lassen Schaum zurück
 export const shoreMat = () => mat(`

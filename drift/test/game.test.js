@@ -12,7 +12,7 @@ import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
-import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf } from '../src/biome.js';
+import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf, code } from '../src/biome.js';
 import { Eye, SPACE, NARROW, ROAM, WASTELAND, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
 import { forecast, dryBeach } from '../src/weather.js';
@@ -436,11 +436,19 @@ test('Stau: nur bei high, selten, nie auf beiden Fahrbahnen, wer ausweicht kommt
   for (let k = 0; k < 120 * 40 && F.jam.length; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const l = []; M.adopt(c, F, () => 0, l); l.push(...M.step(c, 1 / 120, false)); n += l.filter((e) => e.type === 'hit').length; assert.equal(F.step(c, 1 / 120, null), null); } assert.ok(n >= all - 2, 'MadTruck räumt den Stau: ' + n + ' von ' + all);
 });
 
-test('Tag: Sonne scheint bis vor die Stadt, die Strasse ist eben, so liegt das Meer nie über der Fahrbahn. Nachts bleibt es dunkel', () => {
-  for (let s = 1; s < 30; s++) for (const place of ['zufall', 'strand', 'reis', 'vorort']) for (const race of [false, true]) {
-    const t = new Track(s, race, place, true); t.ensure(3000); assert.ok(t.day && t.nodes.every((n) => n.y === 0)); if (race) assert.equal(t.sun(t.finish), 0); else { assert.equal(t.sun(2000), 1); t.goHome(1800); assert.equal(t.sun(t.home), 0); assert.equal(t.sun(1500), 1); }
-    let p = 1; for (let m = 0; m < t.city; m += 5) { const q = t.sun(m); assert.ok(q <= p && p - q < .05); p = q; } }
-  for (const place of placesOf(false)) { const t = new Track(4, false, place); assert.ok(!t.day && t.sun(100) === 0); } assert.ok(new Track(4, false, 'strand', false).day && !new Track(4, false, 'berg', true).day);
+test('Tag und Nacht: jeder Ort geht zu beiden Zeiten, die Sonne scheint bis vor die Stadt, nachts bleibt es dunkel', () => {
+  for (const b of Object.keys(BIOMES)) for (let s = 1; s < 5; s++) for (const race of [false, true]) {
+    const t = new Track(s, race, b + ':tag'); t.ensure(3000); assert.equal(t.day, true); if (race) assert.equal(t.sun(t.finish), 0); else { assert.equal(t.sun(2000), 1); t.goHome(1800); assert.equal(t.sun(t.home), 0); assert.equal(t.sun(1500), 1); }
+    let p = 1; for (let m = 0; m < t.city; m += 5) { const q = t.sun(m); assert.ok(q <= p && p - q < .05); p = q; }
+    const n = new Track(s, race, b + ':nacht'); n.ensure(3000); assert.equal(n.day, false); assert.equal(n.sun(700), 0); if (!race || b !== 'stadt') assert.equal(n.biome(700), b); }
+  assert.ok(new Track(4, false, 'strand').day && !new Track(4, false, 'berg').day);
+});
+test('Meer: am Strand ist die Strasse eben, und auch danach liegt sie nie unter dem Wasser', () => {
+  let hits = 0, low = 0; for (let s = 1; s < 60; s++) { const t = new Track(s, false, s % 2 ? ['strand:tag', 'berg:nacht'] : ['strand:nacht', 'berg:nacht']); t.ensure(7000); const N = t.nodes; assert.ok(N.length > 3400);
+    for (let i = 0; i < 3400; i += 6) { if (t.biome(i * 2 + 1) !== 'strand') continue; const a = N[i], F = [Math.sin(a.a), -Math.cos(a.a)], L = [-Math.cos(a.a), -Math.sin(a.a)]; for (const b of N.slice(i, i + 420)) assert.ok(b.y <= a.y + 1e-9);
+      for (let j = i; j < Math.min(N.length, i + 420); j += 2) { const x = N[j].x - a.x, z = N[j].z - a.z, f = x * F[0] + z * F[1], l = x * L[0] + z * L[1]; if (f >= -1 && f < 13 && l > 25 && l < 336) { hits++; assert.ok(N[j].y > a.y - 1.3, `Seed ${s}: Strasse bei ${j * 2} m unter dem Meer von ${i * 2} m, ${(N[j].y - a.y).toFixed(1)}`); } } }
+    low = Math.min(low, N[3400].y); }
+  assert.ok(low < -30, 'am Berg geht es bergab'); console.log('Meer geprüft', hits);
 });
 
 test('Am Strand regnet es nie: der Regen hört vorher auf, sonst bleibt das Wetter, wie es ist', () => {
@@ -477,14 +485,14 @@ test('Fotokamera: bleibt über dem Boden und vor Häusern und Felswand, zeigt im
   assert.ok(n > 4000 && close > 300 && close < n * .8); const e = new Eye(0, .1, false); e.drag(0, 9999); assert.equal(e.tilt, 1.35); e.zoom(100); assert.equal(e.dist, 3); e.zoom(.001); assert.equal(e.dist, 19);
 });
 
-test('Eigene Orte: es kommen nur die gewählten, alle gleich oft, bei Tag und Nacht gemischt geht die Sonne sanft auf und unter', () => {
-  const all = Object.keys(BIOMES); assert.deepEqual(chosen([]), ['berg']); assert.deepEqual(chosen(['stadt', 'quatsch', 'berg']), ['berg', 'stadt']); assert.deepEqual(chosen(['stadt'], ['stadt']), ['stadt']);
-  assert.deepEqual([timeOf(['strand', 'reis']), timeOf(['berg']), timeOf(['berg', 'strand'])], [true, false, 'beide']);
-  for (let set = 1; set < 128; set++) { const mine = all.filter((_, i) => set >> i & 1), t = new Track(set, false, mine), b = Array.from({ length: 28 }, (_, i) => t.biome(i * ZONE + 1)), n = {}; for (const k of b) n[k] = (n[k] ?? 0) + 1;
-    assert.deepEqual(Object.keys(n).sort(), [...mine].sort()); if (timeOf(mine) !== 'beide') assert.ok(Math.max(...Object.values(n)) - Math.min(...Object.values(n)) <= 1); for (let i = 2; mine.length > 1 && i < 28; i++) assert.ok(b[i] !== b[i - 1] || b[i] !== b[i - 2]);
-    const race = new Track(set, true, mine), city = set !== 64; for (let m = 0; m < race.city; m += 60) assert.ok(mine.includes(race.biome(m)) && (!city || race.biome(m) !== 'stadt')); assert.equal(race.biome(race.finish), 'stadt'); assert.equal(race.sun(race.finish), 0);
-    if (set % 5) continue; t.ensure(9000); const one = new Track(set, false, 'berg'); one.ensure(9000); for (let i = 0; i < 4500; i += 9) assert.ok(Math.abs(t.nodes[i].x - one.nodes[i].x) < 1e-9);
-    if (set % 2) t.goHome(6000); let p = t.sun(0), y = t.nodes[1].y; for (let m = 2; m < 9000 && (!t.home || m < t.home); m += 2) { const q = t.sun(m), k = t.biome(m), g = t.nodes[m / 2].y - t.nodes[m / 2 - 1].y; assert.ok(Math.abs(q - p) < .03, 'Sonne springt'); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, 'Knick'); if (BIOMES[k].day) { if (!t.city || m < t.city - 370) assert.equal(q, 1); if (k === 'strand') assert.ok(g > -.03, 'Meer schief ' + g); } else if (m > t.city) assert.equal(q, 0); p = q; y = g; } }
+test('Eigene Orte: es kommen nur die gewählten zu ihrer Zeit, alle gleich oft, bei Tag und Nacht gemischt geht die Sonne sanft auf und unter', () => {
+  const all = Object.keys(BIOMES).flatMap((b) => [code(b, true), code(b, false)]); assert.equal(all.length, 14); assert.deepEqual(chosen([]), ['berg:nacht']); assert.deepEqual(chosen(['stadt', 'quatsch', 'berg']), ['berg:nacht', 'stadt:nacht']); assert.deepEqual(chosen(['strand', 'strand:nacht']), ['strand:tag', 'strand:nacht']); assert.deepEqual(chosen(['stadt:tag'], ['stadt']), ['stadt:tag']);
+  assert.deepEqual([timeOf(['strand:tag', 'berg:tag']), timeOf(['strand:nacht']), timeOf(['berg:tag', 'berg:nacht'])], [true, false, 'beide']); const r = rng(99);
+  for (let set = 1; set < 220; set++) { const mine = set <= 14 ? [all[set - 1]] : set === 15 ? all : all.filter(() => r() < .15 + (set % 5) * .15); if (!mine.length) continue; const t = new Track(set, false, mine), at = (T, m) => T.biome(m) + (T.sun(m) > .5 ? ':tag' : ':nacht'), b = Array.from({ length: 34 }, (_, i) => at(t, i * ZONE + 300)), n = {}; for (const k of b) n[k] = (n[k] ?? 0) + 1;
+    assert.deepEqual(Object.keys(n).sort(), [...mine].sort()); if (timeOf(mine) !== 'beide') assert.ok(Math.max(...Object.values(n)) - Math.min(...Object.values(n)) <= 1); for (let i = 2; mine.length > 1 && i < 34; i++) assert.ok(b[i] !== b[i - 1] || b[i] !== b[i - 2]);
+    const race = new Track(set, true, mine), names = mine.map((c) => c.split(':')[0]), city = names.every((k) => k === 'stadt'); for (let m = 0; m < race.city; m += 60) assert.ok(names.includes(race.biome(m)) && (city || race.biome(m) !== 'stadt')); assert.equal(race.biome(race.finish), 'stadt'); assert.equal(race.sun(race.finish), 0);
+    if (set % 6) continue; t.ensure(9000); const one = new Track(set, false, 'berg'); one.ensure(9000); for (let i = 0; i < 4500; i += 9) assert.ok(Math.abs(t.nodes[i].x - one.nodes[i].x) < 1e-9);
+    if (set % 4) t.goHome(6000); let p = t.sun(0), y = t.nodes[1].y; for (let m = 2; m < 9000 && (!t.home || m < t.home); m += 2) { const q = t.sun(m), g = t.nodes[m / 2].y - t.nodes[m / 2 - 1].y; assert.ok(Math.abs(q - p) < .03, 'Sonne springt'); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, 'Knick'); if (t.biome(m) === 'strand') assert.ok(g > -.03, 'Meer schief ' + g); if (m > t.city) assert.equal(q, 0); p = q; y = g; } }
 });
 
 test('Perspektiven: jedes Auto hat einen Platz für Fahrer, Haube und Kamera hinten, im Drift dreht der Blick zur Fahrtrichtung', () => {

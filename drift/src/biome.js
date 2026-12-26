@@ -23,22 +23,23 @@ export const WASTE = {
 export const LAND = { ...BIOMES, ...WASTE }, HEAT = { fog: [.52, .26, .14], sky: [1, .95, .92] }; // HEAT: Reisfelder nach der Druckwelle
 // Luft am Tag: Nebel und Farbe des Himmels, GOLD: Abendrot auf dem Heimweg
 export const DAY = { strand: { fog: [.7, .91, .97], sky: [1, 1, 1] }, reis: { fog: [.74, .9, .92], sky: [1, 1, .99] }, vorort: { fog: [.76, .89, .96], sky: [1, 1, 1] } }, GOLD = [.98, .56, .34];
-// Auswahl je Tageszeit. In jeder Zeit wechselt «zufall» nur zwischen ihren eigenen Landschaften
+// Jeder Ort geht am Tag und in der Nacht. Eine Wahl heisst «strand:tag» oder «strand:nacht», ein Name allein nimmt die übliche Zeit (day)
+export const code = (b, day = !!BIOMES[b].day) => b + (day ? ':tag' : ':nacht'), nameOf = (c) => c.split(':')[0], isDay = (c) => c.endsWith(':tag');
 export const placesOf = (day) => ['zufall', ...Object.keys(BIOMES).filter((b) => !!BIOMES[b].day === day)], PLACES = ['zufall', ...Object.keys(BIOMES)];
-// Welche Landschaften gelten: place ist ein Name, «zufall» (alle der Tageszeit) oder eine eigene Auswahl. ohne: im Rennen kommt die Stadt erst am Schluss
+// Welche Orte zu welcher Zeit gelten: place ist ein Name, «zufall» (die üblichen einer Tageszeit) oder eine eigene Auswahl. ohne: im Rennen kommt die Stadt erst am Schluss
 export function chosen(place = 'berg', ohne = [], day = false) {
-  if (typeof place === 'string' && BIOMES[place]) return [place]; const own = Array.isArray(place) ? Object.keys(BIOMES).filter((b) => place.includes(b)) : placesOf(day).slice(1), l = own.filter((b) => !ohne.includes(b));
-  return l.length ? l : own.length ? own : ['berg'];
+  const own = (Array.isArray(place) ? place : BIOMES[nameOf(place)] ? [place] : placesOf(day).slice(1)).map((p) => (BIOMES[p] ? code(p) : p)), all = Object.keys(BIOMES).flatMap((b) => [code(b, true), code(b, false)]).filter((c) => own.includes(c)), l = all.filter((c) => !ohne.includes(nameOf(c)));
+  return l.length ? l : all.length ? all : [code('berg')];
 }
 // Tageszeit einer Auswahl: true Tag, false Nacht, 'beide' wechselt unterwegs
-export const timeOf = (list) => { const n = list.filter((b) => BIOMES[b].day).length; return n === 0 ? false : n === list.length ? true : 'beide'; };
+export const timeOf = (list) => { const n = list.filter(isDay).length; return n === 0 ? false : n === list.length ? true : 'beide'; };
 // Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. Bei Tag und Nacht gemischt
 // kommen erst alle der einen Zeit, dann alle der anderen. Eine einzelne dauert dann zwei Zonen, damit die Sonne nicht dauernd springt
 export function zones(seed, all) {
   if (all.length < 2) return () => all[0];
-  const r = rng(seed ^ 0x5eed), list = [], mix = (l) => { const bag = [...l]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } return bag; };
-  if (timeOf(all) !== 'beide') return (n) => { n = Math.max(0, n); while (list.length <= n) { const bag = mix(all); if (bag[0] === list[list.length - 1]) bag.push(bag.shift()); list.push(...bag); } return list[n]; };
-  const T = [all.filter((b) => BIOMES[b].day), all.filter((b) => !BIOMES[b].day)]; let k = r() < .5 ? 0 : 1;
+  const r = rng(seed ^ 0x5eed), list = [], mix = (l) => { const bag = [...l]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && list.length && nameOf(bag[0]) === nameOf(list[list.length - 1])) bag.push(bag.shift()); return bag; };
+  if (timeOf(all) !== 'beide') return (n) => { n = Math.max(0, n); while (list.length <= n) list.push(...mix(all)); return list[n]; };
+  const T = [all.filter(isDay), all.filter((c) => !isDay(c))]; let k = r() < .5 ? 0 : 1;
   return (n) => { n = Math.max(0, n); while (list.length <= n) { const l = T[k]; k = 1 - k; list.push(...(l.length > 1 ? mix(l) : [l[0], l[0]])); } return list[n]; };
 }
 const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];
