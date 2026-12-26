@@ -1,5 +1,5 @@
 import { rng } from './rng.js';
-import { ZONE, SCENE, zones, profile, hill, bay } from './biome.js';
+import { BIOMES, ZONE, SCENE, zones, profile, hill, bay } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
@@ -10,8 +10,8 @@ const MAX_A = 1.3; // Heading bleibt begrenzt, damit sich die Strecke nie kreuzt
 export { rng };
 
 export class Track {
-  constructor(seed, race = false, place = 'berg') {
-    this.r = rng(seed); this.seed = seed; this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : []); this.mixed = place === 'zufall';
+  constructor(seed, race = false, place = 'berg', day = false) { // day: gilt nur bei «zufall», sonst entscheidet die Landschaft
+    this.r = rng(seed); this.seed = seed; this.day = race !== 'street' && (BIOMES[place] ? !!BIOMES[place].day : day); this.zone = race === 'street' ? () => 'stadt' : zones(seed, place, race ? ['stadt'] : [], this.day); this.mixed = place === 'zufall';
     this.nodes = [{ x: 0, y: 0, z: 0, a: 0, k: 0 }];
     this.corners = [];
     this.heading = 0;
@@ -40,14 +40,17 @@ export class Track {
   land(s) { return this.biome(s); } // Querschnitt neben der Strasse
   profile(s) { return profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))); }
   get length() { return (this.nodes.length - 1) * STEP; }
-  // Gefälle bei Meter s, je nach Landschaft
+  // Sonne bei Meter s: 1 am Tag, vor der Stadt geht sie unter
+  sun(s) { if (!this.day) return 0; const u = Math.max(0, Math.min(1, ((this.city ?? Infinity) - 30 - s) / 330)); return u * u * (3 - 2 * u); }
+  // Gefälle bei Meter s, je nach Landschaft. Am Tag ist alles flach, so bleibt das Meer überall gleich hoch
   fall(s) {
+    if (this.day) return 0;
     const flat = this.level === undefined ? 1 : Math.max(0, Math.min(1, 1 - (s - this.level) / 120)), g = profile((q) => this.land(q), s, this.city).g; // ohne Szene, die braucht schon fertige Kurven
     return (-0.055 - 0.025 * Math.sin(s / 170)) * flat * g;
   }
   // Zeitsprung: gleiche Kurven, andere Landschaft. Ab Meter `from` wird die Höhe neu gerechnet, danach muss die Welt neu gebaut werden
-  shift(zone, from, west = false) {
-    this.zone = zone; this.west = west; this.stations = new Map(); this.lay = null; let last;
+  shift(zone, from, west = false, day = false) {
+    this.zone = zone; this.day = day; this.west = west; this.stations = new Map(); this.lay = null; let last;
     for (let i = Math.max(1, Math.floor(from / STEP)); i < this.nodes.length; i++) { const want = this.fall(i * STEP); last = last === undefined ? want : Math.min(last + 0.003, Math.max(last - 0.003, want)); this.nodes[i].y = this.nodes[i - 1].y + last * STEP; }
   }
   push(k) {

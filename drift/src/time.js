@@ -4,10 +4,10 @@ import { rng } from './rng.js';
 
 export const JUMP = 39.34, HOLE = 0.85, AFTER = 29; // 88 mph in m/s, so lange ist das Auto weg, mit diesem Tempo kommt es an
 // Reihenfolge wie in den Filmen. zones: Landschaften der Zeit (ohne = die gewählten), fog/sky wie in biome.js, dusk: Abendhimmel,
-// lanes: fliegender Verkehr, west: Wilder Westen (Ödland ohne Autowracks, ohne Regen und Gegenverkehr)
+// day: Luft am Tag wie in biome.js, lanes: fliegender Verkehr, west: Wilder Westen (Ödland ohne Autowracks, ohne Regen und Gegenverkehr)
 export const ERAS = [
   { year: 1985 },
-  { year: 1955, zones: ['reis', 'vorort', 'sakura'], fog: [.34, .2, .14], sky: [2.9, 1.6, 1] },
+  { year: 1955, zones: ['reis', 'vorort'], day: { fog: [.95, .86, .68], sky: [1.06, .95, .78] } },
   { year: 2015, zones: ['stadt'], fog: [.19, .06, .3], sky: [1.7, .75, 1.7], lanes: true },
   { year: 1885, zones: ['schlucht', 'wueste'], fog: [.56, .29, .2], sky: [1, .8, .8], dusk: true, west: true },
 ];

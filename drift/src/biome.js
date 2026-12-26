@@ -2,13 +2,14 @@ import { rng } from './rng.js';
 
 // Landschaften entlang der Strecke. Alle ZONE Meter kommt im Zufallsmodus eine andere, die Kurven bleiben davon unberührt.
 export const ZONE = 600;
-// Querschnitt in Metern über der Fahrbahn: w Mauer rechts, r1/r2 Gelände rechts bei +8/+28, l1/l2 links bei -9/-28; g Gefälle; hard: ab der Grenze voll flach, der Übergang liegt beim Nachbarn
+// Querschnitt in Metern über der Fahrbahn: w Mauer rechts, r1/r2 Gelände rechts bei +8/+28, l1/l2 links bei -9/-28; g Gefälle; day: nur am Tag, sonst nur in der Nacht; hard: ab der Grenze voll flach, der Übergang liegt beim Nachbarn
 export const BIOMES = {
   berg: { name: 'Mountain', tip: 'Only the mountain pass.', w: 2.6, r1: 7, r2: 24, l1: -7, l2: -20, g: 1, fog: [.047, .094, .196], sky: [1, 1, 1] },
   sakura: { name: 'Cherry blossoms', tip: 'Only the cherry blossom forest.', w: 1.1, r1: 2.8, r2: 9, l1: -1.6, l2: -6, g: .8, fog: [.13, .09, .22], sky: [1.18, .93, 1.12] },
   bambus: { name: 'Bamboo', tip: 'Only the bamboo forest.', w: 0, r1: .6, r2: 3.5, l1: -.3, l2: -1.5, g: .6, fog: [.035, .13, .13], sky: [.85, 1.12, 1] },
-  reis: { name: 'Rice fields', tip: 'Only the rice fields.', w: 0, r1: -.7, r2: -.7, l1: -.7, l2: -.7, g: .12, hard: true, fog: [.06, .125, .27], sky: [1.05, 1.08, 1.15] },
-  vorort: { name: 'Suburbs', tip: 'Only quiet streets with houses.', w: 0, r1: .05, r2: .05, l1: -.05, l2: -.05, g: .3, hard: true, fog: [.055, .09, .2], sky: [1, 1, 1.04] },
+  reis: { name: 'Rice fields', tip: 'Only the rice fields.', w: 0, r1: -.7, r2: -.7, l1: -.7, l2: -.7, g: .12, hard: true, day: true, fog: [.06, .125, .27], sky: [1.05, 1.08, 1.15] },
+  vorort: { name: 'Suburbs', tip: 'Only quiet streets with houses.', w: 0, r1: .05, r2: .05, l1: -.05, l2: -.05, g: .3, hard: true, day: true, fog: [.055, .09, .2], sky: [1, 1, 1.04] },
+  strand: { name: 'Beach', tip: 'Only the beach.', w: 0, r1: .2, r2: 2.4, l1: -.5, l2: -2.2, g: 0, hard: true, day: true, fog: [.05, .13, .24], sky: [1, 1.05, 1.1] },
   stadt: { name: 'City', tip: 'Only the city.', w: 0, r1: .1, r2: .1, l1: -.1, l2: -.1, g: .3, hard: true, fog: [.05, .085, .19], sky: [1, 1, 1] },
 };
 // Ödland, nur im Special der Endzeit-Autos (src/waste.js), darum nicht in BIOMES und nicht wählbar
@@ -20,11 +21,14 @@ export const WASTE = {
   oel: { name: 'Oil fields', w: 0, r1: 0, r2: 0, l1: 0, l2: 0, g: .2, hard: true, fog: [.4, .19, .12], sky: [.82, .7, .7] },
 };
 export const LAND = { ...BIOMES, ...WASTE }, HEAT = { fog: [.52, .26, .14], sky: [1, .95, .92] }; // HEAT: Reisfelder nach der Druckwelle
-export const PLACES = ['zufall', ...Object.keys(BIOMES)];
+// Luft am Tag: Nebel und Farbe des Himmels, GOLD: Abendrot auf dem Heimweg
+export const DAY = { strand: { fog: [.7, .91, .97], sky: [1, 1, 1] }, reis: { fog: [.74, .9, .92], sky: [1, 1, .99] }, vorort: { fog: [.76, .89, .96], sky: [1, 1, 1] } }, GOLD = [.98, .56, .34];
+// Auswahl je Tageszeit. In jeder Zeit wechselt «zufall» nur zwischen ihren eigenen Landschaften
+export const placesOf = (day) => ['zufall', ...Object.keys(BIOMES).filter((b) => !!BIOMES[b].day === day)], PLACES = ['zufall', ...Object.keys(BIOMES)];
 // Reihenfolge der Zonen: immer alle einmal gemischt, nie zweimal dieselbe hintereinander. ohne: im Rennen kommt die Stadt erst am Schluss
-export function zones(seed, place = 'berg', ohne = []) {
+export function zones(seed, place = 'berg', ohne = [], day = false) {
   if (BIOMES[place]) return () => place;
-  const r = rng(seed ^ 0x5eed), all = Object.keys(BIOMES).filter((b) => !ohne.includes(b)), list = [];
+  const r = rng(seed ^ 0x5eed), all = placesOf(day).filter((b) => b !== 'zufall' && !ohne.includes(b)), list = [];
   return (n) => { n = Math.max(0, n); while (list.length <= n) { const bag = [...all]; for (let i = bag.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === list[list.length - 1]) bag.push(bag.shift()); list.push(...bag); } return list[n]; };
 }
 const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];

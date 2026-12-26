@@ -3,10 +3,11 @@ import * as THREE from 'three';
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
+  uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
   uFog: { value: new THREE.Color(0x0c1630) }, uHaze: { value: 1 }, // uHaze: Dichte des Nebels, im Sandsturm höher
 };
 const common = `
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
@@ -14,12 +15,20 @@ float lamp(vec3 p){vec3 L=p-uCar;float z=dot(L,uF),x=dot(L,uR);float s=1.+max(z,
  float c=exp(-sq((x-.55-z*.05)/s)*2.2)+exp(-sq((x+.55+z*.05)/s)*2.2);
  return uOn*min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
 float band(float l){float s=l*4.,f=fract(s);return (floor(s)+smoothstep(.35,.65,f))/4.;}
-vec3 lit(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
+vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
  vec3 L=p-uCar;float z=max(-dot(L,uF),0.),x=dot(L,uR);
  float r=uOn*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  if(uBlaze>.01)c+=(c*2.4+.05)*vec3(1.,.5,.14)*band(min(1.25,uBlaze*exp(-dot(L,L)/48.)));
  return c+vec3(.62,.05,.06)*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
+// Am Tag: die dunkel gemalten Farben im Sonnenlicht, Grün wärmer, zu Helles wird weiss
+vec3 sunny(vec3 c){float g=clamp((c.g-max(c.r,c.b)*1.05)/max(c.g,.02)*5.,0.,1.);vec3 x=c*mix(vec3(2.4,2.3,2.15),vec3(2.9,2.65,1.4),g);float m=max(x.r,max(x.g,x.b));x/=max(1.,m);return mix(x,vec3(1.),clamp((m-1.7)*.16,0.,.55))*(1.-.2*uWet);}
+// Schatten des eigenen Autos und Schein von Bremslicht und Feuer am Tag
+vec3 sunlit(vec3 c,vec3 p){vec3 L=p-uCar;vec2 q=L.xz-vec2(.34,-.24);float z=dot(q,uF.xz),x=dot(q,uR.xz),e=max(abs(x)-.92,abs(z)-2.);c*=1.-.58*smoothstep(.16,-.02,e)*step(L.y,.25)*smoothstep(7.,0.,-L.y);
+ float b=max(-dot(L,uF),0.);c+=vec3(.5,.03,.03)*uOn*uBrake*smoothstep(1.9,2.8,b)*exp(-max(b-2.,0.)/3.)*exp(-dot(L.xz,uR.xz)*dot(L.xz,uR.xz)/3.)*smoothstep(1.,0.,abs(L.y))*.5;
+ if(uBlaze>.01)c+=vec3(1.,.5,.14)*.35*min(1.25,uBlaze*exp(-dot(L,L)/48.));return c*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay));} // am Abend golden
+vec3 lit(vec3 c,vec3 p,float n){if(uDay<.002)return litN(c,p,n);vec3 d=sunlit(sunny(c),p);return uDay>.998?d:mix(litN(c,p,n),d,uDay);}
+vec3 raw(vec3 c,vec3 p){if(uDay>.998)return sunlit(c*(1.-.16*uWet),p);return mix(litN(c*vec3(.2,.23,.33),p,.5),sunlit(c,p),uDay);} // für hell gemalte Tagesbilder
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,uFog,1.-exp(-pow(d*mix(.0058,.0082,uWet)*uHaze,1.6)));}
 `;
 const vs = `attribute vec3 color; varying vec3 vP,vC,vN; varying vec2 vU;
@@ -30,20 +39,21 @@ const mat = (frag, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...o.
 // uv.x = quer, uv.y = Strecke in Metern
 export const roadMat = () => mat(`
  float d=vU.x,s=vU.y; float n=vn(vec2(d*7.,s*.16)),m=vn(vec2(d*19.,s*.5));
- vec3 c=mix(vec3(.115,.135,.195),vec3(.17,.19,.25),vn(vec2(d*.8,s*.05)));
+ vec3 c=mix(mix(vec3(.115,.135,.195),vec3(.17,.19,.25),vn(vec2(d*.8,s*.05))),mix(vec3(.17,.185,.225),vec3(.205,.22,.262),vn(vec2(d*.8,s*.05))),uDay);
  c*=mix(1.,.55,smoothstep(.70,.78,n)); c*=mix(1.,.74,smoothstep(.76,.8,m)); c+=.035*smoothstep(.72,.8,vn(vec2(d*11.+40.,s*.2)));
  float w=.012*distance(vP,uCam)*.12+.01, wear=.75+.25*step(.3,vn(vec2(d*30.,s*1.3)));
  float y=smoothstep(.13+w,.13,abs(d)); c=mix(c,vec3(.66,.42,.12)*wear,y);
  float e=smoothstep(.1+w,.1,abs(abs(d)-5.3)); c=mix(c,vec3(.72,.75,.8)*wear,e);
  if(uWet>.01){vec3 dry=c;float pu=smoothstep(.5,.62,vn(vec2(d*.45+9.,s*.09)));
-  c=mix(c*.72,vec3(.10,.16,.30),pu*.75);
+  c=mix(c*.72,mix(vec3(.10,.16,.30),vec3(.17,.22,.29),uDay),pu*.75);
   vec2 g=vec2(d,s)*1.6;vec2 id=floor(g);float t=fract(uT*1.6+h1(id)*7.);float r=length(fract(g)-.5);
   c+=.16*smoothstep(.05,.0,abs(r-t*.45))*(1.-t);
   c+=vec3(.5,.45,.22)*lamp(vP)*smoothstep(.55,.8,vn(vec2(d*3.,s*.25)))*.7;c=mix(dry,c,uWet);}
  float L=vC.b-1.; if(L>.5){ // Stadt: Zebrastreifen, Zielfeld, Laternenlicht
   if(vC.g>2.5)c=mix(c,vec3(.74,.76,.8)*wear,step(.5,fract(d*.8))*step(abs(d),5.2));
   else if(vC.g>1.5)c=mix(vec3(.03,.035,.05),vec3(.95,.94,.9),mod(floor(d)+floor(s),2.));
-  float q=mod(s,20.)-10.; c+=(c*2.+.03)*vec3(1.,.82,.5)*band(exp(-q*q/34.-sq(abs(d)-4.6)/9.));}
+  float q=mod(s,20.)-10.; c+=(1.-uDay)*(c*2.+.03)*vec3(1.,.82,.5)*band(exp(-q*q/34.-sq(abs(d)-4.6)/9.));}
+ if(uDay>.01){float t=smoothstep(.5,.56,vn(vec2(d*.42+3.,s*.13)))*smoothstep(1.5,5.,abs(d)-vn(vec2(s*.06,4.))*2.);c*=1.-.26*t*uDay*(1.-uWet);} // Schatten der Bäume
  if(vC.r>1.5){ // Kirschblüten auf der Strasse, am Rand dichter
   float D=distance(vP,uCam),dn=mix(.08,.75,smoothstep(2.,5.9,abs(d)))*(.35+.9*vn(vec2(d*.7,s*.22))); vec2 g=vec2(d,s)*4.6,id=floor(g),f=fract(g)-.5-(vec2(h1(id+7.),h1(id+3.))-.5)*.5; float a=h1(id)*6.3;
   f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); float k=step(h1(id+1.),dn)*smoothstep(.3,.22,length(f*vec2(1.,1.7))); c=mix(c,vec3(.8,.5,.64)*(.75+.4*h1(id+5.)),mix(k,dn*.32,smoothstep(14.,40.,D)));}
@@ -68,7 +78,10 @@ export const riceMat = () => mat(`
  float row=abs(fract(a/1.15)-.5),col=abs(fract(s*2.5)-.5),g=smoothstep(.24,.12,row)*smoothstep(.42,.2,col); c=mix(c,vec3(.17,.27,.10),mix(g,.3,smoothstep(14.,34.,D))*(h1(floor(vec2((a-5.4)/12.,(s+15.)/30.)))<.5?.18:.95)*step(5.4,a));
  vec2 st=floor(vec2(vU.x,s)*1.4); c+=vec3(.8,.85,1.)*step(.988,h1(st))*step(.35,sin(uT*2.+h1(st+4.)*40.))*smoothstep(.3,.1,length(fract(vec2(vU.x,s)*1.4)-.5))*smoothstep(45.,20.,D);
  float w=.02+D*.004,dk=min(abs(mod(s+15.,30.)-15.),abs(mod(a+.6,12.)-.6)); dk=smoothstep(.55+w,.5,dk); c=mix(c,mix(vec3(.035,.075,.05),vec3(.08,.14,.08),n),dk);
- gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+ vec3 o=lit(c,vP,n);
+ if(uDay>.002){vec3 w=mix(vec3(.24,.52,.60),vec3(.72,.92,1.),fr*(.75+.25*step(.45,m)))+vec3(.22)*step(.74,n)*smoothstep(50.,10.,D)+vec3(1.,.97,.8)*exp(-(1.-q)*500.)*step(.42,vn(vec2(vU.x*2.,s*2.+uT)))*.7;
+  w=mix(w,mix(vec3(.36,.66,.16),vec3(.62,.86,.28),n),mix(g,.45,smoothstep(14.,34.,D))*(h1(floor(vec2((a-5.4)/12.,(s+15.)/30.)))<.5?.35:.95)*step(5.4,a)); w=mix(w,mix(vec3(.34,.50,.16),vec3(.55,.68,.24),n),dk); o=mix(o,w*(1.-.18*uWet),uDay);}
+ gl_FragColor=vec4(fog(o,vP),1.);`);
 // Bambuszaun: senkrechte Rohre, drei Querstangen; uv = Höhe, Strecke
 export const fenceMat = () => mat(`
  float h=vU.x,s=vU.y,D=distance(vP,uCam),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D); vec3 c=mix(vec3(.30,.34,.15),vec3(.44,.40,.21),h1(vec2(k,3.)));
@@ -77,8 +90,10 @@ export const fenceMat = () => mat(`
  c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`);
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
 export const cityMat = (map) => mat(`
- vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5);
- gl_FragColor=vec4(mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l)),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+ vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5),e=mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l));
+ if(uDay>.002){float w=step(.93,t.r)*step(.74,t.g)*step(.16,t.g-t.b)*step(.42,t.b),y=step(.5,fract((vP.x+vP.z)*.22+vP.y*.3)); // am Tag spiegeln die Fenster den Himmel
+  vec3 d=mix(sunny(c),min(c,1.),smoothstep(.62,.8,l)); d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
+ gl_FragColor=vec4(e,1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
 // Zerstörte Stadt: dieselben Fassaden, aber russig, die meisten Fenster schwarz, in einzelnen brennt es
 export const ruinMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)),w=smoothstep(.5,.62,l),y=vU.y*80.; vec2 q=vec2(floor(vU.x*48.),floor(y/3.2)); float h=h1(q+floor(vC.g*97.)*3.1),n=vn(vec2(vP.x+vP.z,y)*.35),m=vn(vec2(vP.x-vP.z,y)*1.7);
@@ -96,10 +111,29 @@ export const solidMat = () => mat(`
  gl_FragColor=vec4(fog(lit(vC*b,vP,n),vP),1.);`);
 export const groundMat = () => mat(`
  float n=vn(vP.xz*1.7),m=vn(vP.xz*.4); vec3 c=mix(vec3(.02,.05,.055),vec3(.05,.105,.085),m)*vC; c*=mix(1.,.4,step(.6,n));
- gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+ vec3 o=lit(c,vP,n); if(uDay>.002){vec3 g=mix(vec3(.30,.56,.15),vec3(.54,.78,.24),m);o=mix(o,sunlit(g*mix(1.,.84,step(.6,n))*(1.-.18*uWet),vP),uDay);}
+ gl_FragColor=vec4(fog(o,vP),1.);`);
 export const spriteMat = (map) => mat(`
  vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; gl_FragColor=vec4(fog(lit(t.rgb*vC,vP,.5),vP),1.);`,
  { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+// Strand: Bilder in Tageslichtfarben
+export const aeroMat = (map) => mat(` vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; gl_FragColor=vec4(fog(raw(t.rgb*vC,vP),vP),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
+// Sand mit Rippen, gegen das Wasser hin nass (vC.r)
+export const beachMat = () => mat(`
+ float n=vn(vP.xz*2.6),m=vn(vP.xz*.35),D=distance(vP,uCam),r=step(.62,fract(dot(vP.xz,vec2(.5,.86))*1.1+vn(vP.xz*.5)*2.2)); vec3 c=mix(vec3(.93,.82,.58),vec3(1.,.93,.72),m); c*=1.-.09*r*smoothstep(45.,12.,D); c*=1.-.12*step(.8,n)*smoothstep(30.,8.,D);
+ c=mix(c,vec3(.70,.60,.42),smoothstep(.25,.8,vC.r+(m-.5)*.25)); gl_FragColor=vec4(fog(raw(c,vP),vP),1.);`);
+// Meer: nur nach Ort in der Welt gemalt, so passen überlappende Flächen nahtlos zusammen
+const water = `vec3 sea(vec3 P,float D){vec3 V=P-uCam;float a=vn(P.xz*.16+uT*vec2(.10,.16)),b=vn(P.xz*.55-uT*vec2(.22,.12)),k=abs(vn(P.xz*.42+uT*.13)-.5);
+ vec3 d=mix(vec3(.10,.74,.78),vec3(.05,.47,.82),smoothstep(24.,170.,D)); d=mix(d,d*1.14+.03,step(.55,a)); d+=vec3(.20,.22,.18)*smoothstep(.035,.01,k)*smoothstep(75.,18.,D); d+=vec3(.55)*step(.86,b)*smoothstep(130.,50.,D);
+ float q=max(dot(normalize(V.xz),vec2(.441,-.897)),0.); d+=vec3(1.,.96,.8)*exp(-(1.-q)*60.)*step(.6,vn(P.xz*vec2(.9)+uT*.7))*.55;
+ vec3 e=vec3(.02,.07,.15)+vec3(.05,.08,.12)*step(.6,a)+vec3(.7,.42,.22)*exp(-(1.-q)*40.)*step(.55,b)*.6; return mix(e,d*(1.-.2*uWet),uDay);}`;
+export const seaMat = () => mat(` gl_FragColor=vec4(fog(sea(vP,distance(vP,uCam)),vP),1.);`, { head: water });
+// Ufer: uv.x = Meter ab der Wasserlinie, Wellen laufen aus und lassen Schaum zurück
+export const shoreMat = () => mat(`
+ float x=vU.x,s=vU.y,D=distance(vP,uCam),j=vn(vec2(s*.11,x*.05))*3.,w=sin(uT*.55+vn(vec2(s*.02,1.))*5.)*1.3; vec3 c=sea(vP,D);
+ float f=0.; for(int i=0;i<4;i++){float o=float(i)*4.2+w*(1.-float(i)*.2)+j+1.2,g=vn(vec2(s*.7+float(i)*9.,x*.9-uT*.3));f=max(f,smoothstep(1.,.45,abs(x-o)*(1.6+float(i)*.7)+g*.7));} 
+ vec3 p=mix(vec3(.62,.93,.86),vec3(.30,.85,.83),smoothstep(0.,9.,x)); c=mix(mix(p*mix(vec3(.12,.16,.26),vec3(1.),uDay),c,smoothstep(3.,20.,x)),mix(vec3(.3,.34,.42),vec3(1.),uDay),f*smoothstep(24.,12.,x));
+ gl_FragColor=vec4(fog(c,vP),1.);`, { head: water });
 // lack = 1: glänzender schwarzer Lack, spiegelt Lichterband am Horizont, Himmel und Kanten
 export const carMat = (lack = 0) => mat(`
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); vec3 V=normalize(uCam-vP);
@@ -107,6 +141,7 @@ export const carMat = (lack = 0) => mat(`
  vec3 c=vC*b*vec3(.93,.96,1.06); float sp=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.35,.8,-.5)))),10.);
  c+=vec3(.34,.38,.5)*step(.42,sp)*mix(.42,.75,uWet)*(.4+sh*.6);
  if(uLack>.5){vec3 R=reflect(-V,N); float w=.02*sin(vP.x*3.+vP.z*2.2); c+=vec3(.03,.034,.05)*step(.5,R.y)+vec3(.25,.27,.33)*step(.05+w,R.y)*step(R.y,.17+w)+vec3(.15,.16,.2)*step(.215+w,R.y)*step(R.y,.245+w)+vec3(.09,.1,.13)*step(.8,1.-max(0.,dot(N,V)));}
+ if(uDay>.002){float k=.64+.27*step(-.1,l)+.25*step(.45,l),f=1.-max(0.,dot(N,V));vec3 d=min(vC,1.)*k*vec3(1.13,1.1,1.05)+vec3(.95,.98,1.)*step(.5,sp)*.5*(.35+sh*.65)+vec3(.10,.17,.22)*step(.62,f)*step(0.,N.y+.2);if(uLack>.5)d+=c*.9;c=mix(c,d*(1.-.14*uWet),uDay);}
  if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { side: THREE.FrontSide, head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
 // Ausgebrannt: schwarz mit etwas Glut, die Form bleibt lesbar
 export const wreckMat = () => mat(`

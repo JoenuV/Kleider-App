@@ -47,7 +47,13 @@ Classic (`fixed`): Der Lenker wählt nur die Seite, das Auto stellt sich von sel
 
 Explosionen (`fireball`, `Brands` in `src/fx.js`): Blitz, Druckwelle, Feuerball, Feuersäule, schwarzer Rauch und brennende Trümmer. Die Teilchen sind kleine Flächen statt Punkte, weil das iPhone grosse Punkte abschneidet. Im Countdown schalten sich die Scheinwerfer richtig ein (`Flare`), der Schein sitzt in der Mitte der Lampen (`m.lens` in `src/car.js`).
 
-Landschaften (`src/biome.js`, `src/flora.js`): Berg, Kirschblüten, Bambus, Reisfelder, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Stadt. Unter «Settings / Place» zufällig wechselnd (alle 600 m) oder eine einzelne. Kurven und Punkte sind überall gleich.
+Landschaften (`src/biome.js`, `src/flora.js`): Jede gehört zum Tag oder zur Nacht (`day`). Nacht: Berg, Kirschblüten, Bambus, Stadt. Tag: Strand, Vorstadt (`src/suburb.js`: Häuser, Läden, Wohnblocks, Strommasten, Fussgängerbrücke), Reisfelder. Unter «Settings / Place» wählt man mit Sonne oder Mond die Zeit und daneben eine Landschaft oder zufälligen Wechsel (alle 600 m, nur innerhalb der gewählten Zeit). Kurven und Punkte sind überall gleich.
+
+Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die Sonne steht. Tagesstrecken sind eben. Vor der Stadt geht die Sonne unter, dort ist immer Nacht, und die Garage liegt in der Stadt. Am Tag sind Scheinwerfer und Strassenlampen aus, dafür haben die Autos Schatten. Auch 1955 und die Reisfelder vor der Atombombe liegen am Tag. Pixel Art hat dafür eigene Farben (`SUN` in `src/pixel.js`).
+
+Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, Windräder auf glänzenden Hügeln und Seifenblasen (`Bubbles`).
+
+Pixel Art ist der Standard, der normale Look ist unter «Settings / Look» (`bild`).
 
 Am Berg (`src/hill.js`) kann jeder 60-m-Abschnitt eine Szene haben: Weiler, Hof mit rot-weissen Tonnen, Rastplatz mit Teehaus, Steinschlag-Galerie oder Schrein (`hill`, `HILL` in `src/biome.js`). Dazu kommen Strommasten und in manchen Kurven erfundene Werbetafeln. Die Häuser kommen aus demselben Bausatz wie in der Vorstadt (`kit` in `src/suburb.js`).
 

@@ -12,7 +12,7 @@ import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
-import { BIOMES, PLACES, WASTE, ZONE, bay } from '../src/biome.js';
+import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf } from '../src/biome.js';
 import { forecast } from '../src/weather.js';
 import { Traffic, outcome } from '../src/traffic.js';
 import { Mob, FULL, RUSH, smash } from '../src/rumble.js';
@@ -103,17 +103,19 @@ test('Einparken: das Auto berührt weder Laden noch Nachbarhaus', () => {
   assert.ok(p.done);
 });
 test('Landschaften: Zufall wechselt durch alle, einzeln bleibt fest, die Kurven sind überall dieselben', () => {
-  const all = Object.keys(BIOMES), starts = new Set();
+  for (const day of [false, true]) {
+  const all = placesOf(day).slice(1), starts = new Set(); assert.ok(all.every((k) => !!BIOMES[k].day === day));
   for (let s = 0; s < 60; s++) {
-    const t = new Track(s, false, 'zufall'), b = Array.from({ length: 20 }, (_, i) => t.biome(i * ZONE + 1)); starts.add(b[0]); t.ensure(3000);
+    const t = new Track(s, false, 'zufall', day), b = Array.from({ length: 20 }, (_, i) => t.biome(i * ZONE + 1)); starts.add(b[0]); t.ensure(3000);
     for (let i = 1; i < 20; i++) assert.notEqual(b[i], b[i - 1]);
     for (let i = 0; i + all.length <= 20; i += all.length) assert.equal(new Set(b.slice(i, i + all.length)).size, all.length);
     const one = all[s % all.length], o = new Track(s, false, one); o.ensure(3000); for (let m = -300; m < 9000; m += 60) assert.equal(o.biome(m), one);
     for (let i = 0; i < 1400; i++) assert.ok(Math.abs(t.nodes[i].x - o.nodes[i].x) < 1e-9 && Math.abs(t.nodes[i].z - o.nodes[i].z) < 1e-9);
-    const r = new Track(s, true, 'zufall'); for (let m = 0; m < r.city; m += 60) assert.notEqual(r.biome(m), 'stadt'); assert.equal(r.biome(r.finish), 'stadt');
-    t.goHome(1800); for (const k of [t, r]) { let p = k.profile(2), y = k.nodes[1].y; for (let m = 4; m < (k.city + 200); m += 2) { const q = k.profile(m), g = k.nodes[m / 2].y - k.nodes[m / 2 - 1].y; for (const e of ['w', 'r1', 'l1', 'r2', 'l2']) assert.ok(Math.abs(q[e] - p[e]) < 1.6, `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, `Knick bei ${m}: ${y} ${g}`); p = q; y = g; } }
+    const r = new Track(s, true, 'zufall', day); for (let m = 0; m < r.city; m += 60) assert.notEqual(r.biome(m), 'stadt'); assert.equal(r.biome(r.finish), 'stadt');
+    t.goHome(1800); for (const k of [t, r]) { let p = k.profile(2), y = k.nodes[1].y; for (let m = 4; m < (k.city + 200); m += 2) { const q = k.profile(m), g = k.nodes[m / 2].y - k.nodes[m / 2 - 1].y; for (const e of ['w', 'r1', 'l1', 'r2', 'l2']) assert.ok(Math.abs(q[e] - p[e]) < (day ? 3.2 : 1.6), `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, `Knick bei ${m}: ${y} ${g}`); p = q; y = g; } }
   }
-  assert.equal(starts.size, 6); assert.equal(PLACES.length, 7);
+  assert.equal(starts.size, all.length); }
+  assert.equal(PLACES.length, 8); assert.deepEqual(placesOf(true), ['zufall', 'reis', 'vorort', 'strand']); assert.deepEqual(placesOf(false), ['zufall', 'berg', 'sakura', 'bambus', 'stadt']);
 });
 test('Schaden: sauber gefahren bleibt das Auto heil, wer ständig in die Wand fährt raucht zuerst und ist dann kaputt', () => {
   for (const spec of CARS) for (const wet of [false, true]) {
@@ -234,7 +236,7 @@ test('Freier Drift: der Winkel folgt dem Daumen stufenlos, wer in der Kurve nur 
 test('Berg: Szenen kommen gemischt, nur mitten im Berg, und nichts ragt in die Fahrbahn', () => {
   const seen = {}, W = 6, SEG = 30; let all = 0;
   for (let s = 1; s < 60; s++) {
-    const t = new Track(s * 7717, false, s % 2 ? 'berg' : 'zufall'); t.ensure(4000); assert.equal(t.scene(0) ?? t.scene(1), null);
+    const t = new Track(s * 7717, false, s % 2 ? 'berg' : 'zufall', s % 4 === 0); t.ensure(4000); assert.equal(t.scene(0) ?? t.scene(1), null);
     for (let k = 0; k < 60; k++) {
       const S = t.scene(k); if (S === 'tank') { assert.equal(t.biome(k * 60), 'vorort'); continue; } if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
       const pts = [], quad = (...q) => pts.push(...q.slice(0, 4)), B = { quad }, i0 = k * SEG, prof = Array.from({ length: SEG + 1 }, (_, i) => t.profile(k * 60 + Math.min(59.99, i * 2))), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
@@ -256,7 +258,7 @@ test('Rastplatz und Tankstelle: man kann hineinfahren, parken, weiterfahren; nur
     go(.3, () => ({ steer: .6, brake: false, drift: false })); go(12, () => ({ ...lane(0)(), brake: c.v > 12 })); assert.ok(c.s > a + 90 && c.d > -HALF_W, `${id} kommt nicht hinaus: ${c.s - a} ${c.d}`); if (name === 'tank') assert.ok(c.harm < .12, id + ' Schaden beim Hinausfahren ' + c.harm); n++;
   }
   assert.equal(n, CARS.length * 8);
-  let z = 0, have = 0; for (let s = 1; s < 80; s++) { const t = new Track(s * 31, false, 'zufall'); for (let q = 0; q < 14; q++) if (t.biome(q * ZONE + 1) === 'vorort') { z++; const l = []; for (let j = 0; j < 10; j++) if (t.scene(q * 10 + j) === 'tank') l.push(j); assert.ok(l.length < 2); if (l.length) have++; } }
+  let z = 0, have = 0; for (let s = 1; s < 80; s++) { const t = new Track(s * 31, false, 'zufall', true); for (let q = 0; q < 14; q++) if (t.biome(q * ZONE + 1) === 'vorort') { z++; const l = []; for (let j = 0; j < 10; j++) if (t.scene(q * 10 + j) === 'tank') l.push(j); assert.ok(l.length < 2); if (l.length) have++; } }
   for (let s = 1; s < 30; s++) { const t = new Track(s * 13, false, 'vorort'), l = []; for (let k = 0; k < 120; k++) if (t.scene(k) === 'tank') l.push(k); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > 9, 'Tankstellen zu dicht'); assert.ok(l.length > 2); }
   console.log('Tankstellen in', have, 'von', z, 'Vorstädten'); assert.ok(have > z * .55);
 });
@@ -391,7 +393,7 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
   for (const race of [false, true]) for (const seed of [2, 77]) {
     const T = new Track(seed, race, 'berg'), base = T.zone; T.ensure(1500); const k = T.nodes.map((n) => n.x), at = 700; let n = 0;
     for (const E of [...ERAS.slice(1), ERAS[0]]) {
-      T.shift(zoneOf(E, Math.floor(at / 600), T.biome(at), base), 250, E.west); T.ensure(2000); assert.ok(T.biome(at) && (!E.zones || E.zones.includes(T.biome(at)))); assert.ok(T.nodes.slice(0, k.length).every((q, i) => q.x === k[i]));
+      T.shift(zoneOf(E, Math.floor(at / 600), T.biome(at), base), 250, E.west, !!E.day); T.ensure(2000); assert.ok(T.biome(at) && (!E.zones || E.zones.includes(T.biome(at)))); assert.ok(T.nodes.slice(0, k.length).every((q, i) => q.x === k[i]));
       for (let i = 1; i < T.nodes.length; i++) { const g = (T.nodes[i].y - T.nodes[i - 1].y) / 2; assert.ok(Number.isFinite(g) && g < .001 && g > -.09, `${E.year} ${i * 2} ${g}`); if (i > 126) assert.ok(Math.abs(g - (T.nodes[i - 1].y - T.nodes[i - 2].y) / 2) < .0031); } n++;
     } assert.equal(n, 4); assert.equal(T.zone, base); assert.equal(T.biome(at), 'berg'); if (race) assert.equal(T.biome(T.finish), 'stadt');
   }
@@ -429,4 +431,11 @@ test('Stau: nur bei high, selten, nie auf beiden Fahrbahnen, wer ausweicht kommt
   }
   const t = new Track(5), c = newCar(t, CARS[MAD], false, 3), F = new Traffic(t, 'high', rng(5)), M = new Mob(t, kinds.map((q) => q[0]), false), H = human(.1, false, () => 3); F.kinds = kinds; c.s = 60; do { F.jam = []; F.block(c.s); } while (F.jam[0].dir > 0); const all = F.jam.length; let u, n = 0;
   for (let k = 0; k < 120 * 40 && F.jam.length; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const l = []; M.adopt(c, F, () => 0, l); l.push(...M.step(c, 1 / 120, false)); n += l.filter((e) => e.type === 'hit').length; assert.equal(F.step(c, 1 / 120, null), null); } assert.ok(n >= all - 2, 'MadTruck räumt den Stau: ' + n + ' von ' + all);
+});
+
+test('Tag: Sonne scheint bis vor die Stadt, die Strasse ist eben, so liegt das Meer nie über der Fahrbahn. Nachts bleibt es dunkel', () => {
+  for (let s = 1; s < 30; s++) for (const place of ['zufall', 'strand', 'reis', 'vorort']) for (const race of [false, true]) {
+    const t = new Track(s, race, place, true); t.ensure(3000); assert.ok(t.day && t.nodes.every((n) => n.y === 0)); if (race) assert.equal(t.sun(t.finish), 0); else { assert.equal(t.sun(2000), 1); t.goHome(1800); assert.equal(t.sun(t.home), 0); assert.equal(t.sun(1500), 1); }
+    let p = 1; for (let m = 0; m < t.city; m += 5) { const q = t.sun(m); assert.ok(q <= p && p - q < .05); p = q; } }
+  for (const place of placesOf(false)) { const t = new Track(4, false, place); assert.ok(!t.day && t.sun(100) === 0); } assert.ok(new Track(4, false, 'strand', false).day && !new Track(4, false, 'berg', true).day);
 });

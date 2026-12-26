@@ -30,7 +30,7 @@ export class Crowd {
       const g = c.fly ? 0 : (track.at(c.s + 2).y - c.y) / 2 * (c.back ? -1 : 1); e.set(c.rx + Math.atan(g), -c.phi, c.rz, 'YXZ'); q.setFromEuler(e); u.g.matrix.compose(v.set(c.x, c.y + c.h + MID, c.z), q, one).multiply(A.makeTranslation(0, -MID, 0)); u.g.matrixWorldNeedsUpdate = true;
       if (!c.boom) { const L = c.spec.box[0], W = c.spec.box[1] * .68; for (const x of [-W, W]) glow.push([v.set(x, c.back ? .72 : .78, c.back ? -L - .1 : L + .1).applyMatrix4(u.g.matrix).toArray(), c.back]); }
     }
-    for (const [id, u] of this.used) if (!seen.has(id)) { u.g.visible = false; this.pool[u.k].push(u.g); this.used.delete(id); } this.lamps.set(glow);
+    for (const [id, u] of this.used) if (!seen.has(id)) { u.g.visible = false; this.pool[u.k].push(u.g); this.used.delete(id); } this.lamps.set(this.day ? [] : glow);
   }
 }
 class Lamps { // Schein der Lampen in einem einzigen Zeichenaufruf: weiss kommt entgegen, rot fährt voraus
