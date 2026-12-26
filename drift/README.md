@@ -33,6 +33,8 @@ Tempo: in den Einstellungen unter «Speed» km/h oder mph, lange Strecken stehen
 
 Zurück in die Garage geht es immer: in der Pause mit «Return to garage» in jeder Spielart (die Punkte bis dahin zählen, ein Rennen verfällt) und beim Ausrollen oder Einparken mit dem gleichen Knopf oben rechts. «Drive home» fährt ausser im Rennen selbst zur Garage.
 
+R32 (`src/r32.js`): schwarzes Allrad-Coupé mit vier runden Rückleuchten. Damit Schwarz bei Nacht lesbar bleibt, sind seine Fugen heller als der Lack (`seam`), und der Lack spiegelt (`lack` in `src/shell.js`, `carMat` in `src/shader.js`). Er fährt wie der dritte Stern vom Pass: knapp hinter AE86 und RX7, im Regen stark, dafür mit kleinem Driftwinkel.
+
 Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos, dann der Twingo, zuletzt die drei mit Special. Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
 
 Special: DeLorean, MadTruck und MadDemon haben in der Garage neben «Start run» einen zweiten Knopf «Special» mit einem eigenen Level.

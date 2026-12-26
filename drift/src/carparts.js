@@ -44,8 +44,8 @@ function hull(g, t) { // Tuschekontur: aufgeblähte Rückseite
 }
 const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 export const lineMat = new THREE.LineBasicMaterial({ color: INK });
-export function add(group, m, t = .022, lines = true, crease = 0) {
-  const flat = m.geo(), g = crease ? toCreasedNormals(flat, crease) : flat; group.add(new THREE.Mesh(g, carMat())); if (t) { const h = hull(g, t); if (m.bare.includes(true)) h.setIndex(m.bare.flatMap((v, i) => (v ? [] : [i * 3, i * 3 + 1, i * 3 + 2]))); group.add(new THREE.Mesh(h, inkMat)); }
+export function add(group, m, t = .022, lines = true, crease = 0, lack = 0) {
+  const flat = m.geo(), g = crease ? toCreasedNormals(flat, crease) : flat; group.add(new THREE.Mesh(g, carMat(lack))); if (t) { const h = hull(g, t); if (m.bare.includes(true)) h.setIndex(m.bare.flatMap((v, i) => (v ? [] : [i * 3, i * 3 + 1, i * 3 + 2]))); group.add(new THREE.Mesh(h, inkMat)); }
   if (lines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), lineMat));
 }
 export function label(text, w, h, ink, bg, font) {

@@ -51,7 +51,7 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     for (let k = 0; k < UU.length - 1; k++) m.quad(roof(T[i], UU[k]), roof(T[i], UU[k + 1]), roof(T[i + 1], UU[k + 1]), roof(T[i + 1], UU[k]), col, co);
     for (const x of X2) for (let k = 0; k < 9; k++) { const P = (t, v) => { const z = cab[0](t); return side(z, lerp(Math.min(sh(z) - DROP, cab[1](t)), cab[1](t), v), x); }; m.quad(P(T[i], k / 9), P(T[i + 1], k / 9), P(T[i + 1], (k + 1) / 9), P(T[i], (k + 1) / 9), col, co); }
   }
-  add(body, m, .02, false, 1.0);
+  add(body, m, .02, false, 1.0, C.lack);
 
   // Scheiben mit runden Ecken und schwarzem Rand
   const rub = basic(0x080a10), pane = (t0, t1, u1, round, mat, off, flip) => { const q = [], uv = [], ts = range(0, 1, 18).map((f) => (1 - Math.cos(f * Math.PI)) / 2), us = range(-1, 1, 10), W = (f) => { const e = Math.min(1, Math.min(f, 1 - f) / round); return u1 * (.8 + .2 * Math.sqrt(1 - (1 - e) ** 2)); };
@@ -59,7 +59,7 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   // Flächen auf der Haut: s = Abstand von Nasen- bzw. Heckmitte, untere und obere Kante als Funktion
   const strip = (back, a, b, lo, hi, off, mat, n = 14, uvd) => { const S = range(a, b, n), q = [], uv = []; for (let i = 0; i < n; i++) { const P = (s, f) => { const x = Math.sign(s) || 1, l = back ? LEN - Math.abs(s) : Math.abs(s), y0 = lo(s), y1 = hi(s); return skin(l, lerp(y0, y1, f), x, off); }, U = (s, f) => (uvd ? uvd(s, f, lo(s), hi(s)) : [0, f]); for (let k = 0; k < 5; k++) { q.push([P(S[i], k / 5), P(S[i + 1], k / 5), P(S[i + 1], (k + 1) / 5), P(S[i], (k + 1) / 5)]); uv.push([U(S[i], k / 5), U(S[i + 1], k / 5), U(S[i + 1], (k + 1) / 5), U(S[i], (k + 1) / 5)]); } } body.add(patch(q, mat, uv)); };
   const pill = (back, x, a, b, y0, y1, off, mat, r = .4) => { const c = (y0 + y1) / 2, h = (y1 - y0) / 2, k = (s) => { const f = (Math.abs(s) - a) / (b - a), e = Math.min(1, Math.min(f, 1 - f) / r); return h * (.25 + .75 * Math.sqrt(Math.max(0, 1 - (1 - e) ** 2))); }; strip(back, x * a, x * b, (s) => c - k(s), (s) => c + k(s), off, mat, 16); };
-  const ink = basic(INK);
+  const ink = basic(C.seam ?? INK);
   const seam = (Q, w, f) => { const P = [Q[0]]; for (let i = 1; i < Q.length; i++) { const n = Math.ceil(Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]) / .05); for (let k = 1; k <= n; k++) P.push([lerp(Q[i - 1][0], Q[i][0], k / n), lerp(Q[i - 1][1], Q[i][1], k / n)]); } for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / l) * w / 2, ny = ((b[0] - a[0]) / l) * w / 2; lines.push([f(a[0] - nx, a[1] - ny), f(b[0] - nx, b[1] - ny), f(b[0] + nx, b[1] + ny), f(a[0] + nx, a[1] + ny)]); } };
   const curveOf = (P, n = 24) => new THREE.CatmullRomCurve3(P.map(([a, b]) => new THREE.Vector3(a, b, 0))).getPoints(n).map((p) => [p.x, p.y]), oval = (a, b, ra, rb) => range(0, 6.2832, 22).map((t) => [a + Math.cos(t) * ra, b + Math.sin(t) * rb]);
   // Fläche auf der Kabinenflanke: Vieleck l um Mitte c, Textur über das Rechteck box = [z0, y0, Breite, Höhe]

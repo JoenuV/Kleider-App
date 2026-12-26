@@ -12,6 +12,9 @@ export const CARS = [
   // Gegenstück zum AE86: mehr Leistung und Endtempo, weniger Griff. Trocken etwa gleich schnell, im Regen dahinter
   { id: 'kaze', box: [2.1, .93], name: 'RX7', kind: 'Twin-turbo rotary', note: 'Raw power, huge angles. Hates rain.',
     top: 55, acc: 16.5, grip: 10.2, slide: 24.5, angle: 0.8, wet: 0.82, brake: 24, calm: 15, stats: [10, 10, 8, 10] },
+  // der dritte Stern vom Pass: Allrad mit viel Druck und Griff, auch nass stark, dafür schwer und nur mit kleinem Winkel
+  { id: 'r32', box: [2.17, .94], name: 'R32', kind: 'AWD twin-turbo', note: 'Black beast. Launches hard, hates big angles.',
+    top: 55, acc: 16.8, grip: 12.6, slide: 21.5, angle: 0.52, wet: 0.93, brake: 25, calm: 15, stats: [10, 10, 9, 4] },
   { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'Fast and heavy. Start your drifts early.',
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [9, 9, 5, 5] },
   { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',

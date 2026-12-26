@@ -394,7 +394,7 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
 });
 
 test('Reihenfolge der Autos: die mit Special am Schluss, alte Speicherstände zeigen noch auf dasselbe Auto', () => {
-  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'Oni', 'Yuki', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
+  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'Oni', 'Yuki', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
   ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'].forEach((id, i) => { assert.equal(CARS[carAt(i)].id, id); assert.equal(CARS[carAt(id)].id, id); });
   assert.equal(carAt(-1, -1), -1); assert.equal(carAt('weg'), 0); assert.equal(CARS[MAD].id, 'mad');
 });
