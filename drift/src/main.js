@@ -400,12 +400,25 @@ function boot() {
   const steerTo = (x, y) => { let u = 0, l = 0; if (x !== null) { const b = pad.getBoundingClientRect(); if (b.width) { u = clamp((x - b.left - b.width / 2) / (b.width * .4), -1, 1); if (track?.fly) l = clamp((b.top + b.height / 2 - y) / (b.height * .5), -1, 1); } } input.lift = Math.sign(l) * Math.max(0, Math.abs(l) - .22) / .78; input.steer = Math.sign(u) * Math.pow(Math.abs(u), 1.25); knob.style.transform = l ? `translate(${u * pad.clientWidth * .36}px,${-l * pad.clientHeight * .24}px)` : u ? `translateX(${u * pad.clientWidth * .36}px)` : ''; };
   const press = (k, on) => { input[k] = on; btn[k].classList.toggle('down', on); };
   const release = () => { steerTo(null); press('drift', false); press('brake', false); keys.clear(); };
+  // iOS löst keinen Klick aus, solange ein zweiter Finger aufliegt oder wenn der Finger beim Tippen rutscht. Beim Fahren liegt fast
+  // immer ein Daumen auf. Pause und Ausstieg gelten darum schon beim Berühren, alle anderen Knöpfe klicken bei zwei Fingern selbst
+  const AT_ONCE = [$('pause'), $('out')], taps = new Map();
+  const tap = (e) => {
+    if (e.type === 'touchcancel') return taps.clear();
+    if (e.type === 'touchstart') for (const t of e.changedTouches) {
+      const b = t.target.closest?.('button'); if (!b || b.closest('.ctl')) continue;
+      if (AT_ONCE.includes(b)) { if (e.cancelable) e.preventDefault(); b.click(); } else taps.set(t.identifier, { b, x: t.clientX, y: t.clientY, two: false });
+    }
+    if (e.touches.length > 1) for (const q of taps.values()) q.two = true;
+    if (e.type === 'touchend') for (const t of e.changedTouches) { const q = taps.get(t.identifier); taps.delete(t.identifier); if (q?.two && Math.hypot(t.clientX - q.x, t.clientY - q.y) < 24 && q.b.offsetParent) { if (e.cancelable) e.preventDefault(); q.b.click(); } }
+  };
   const touches = (e) => {
     let x = null, y = 0, drift = false, brake = false;
     for (const t of e.touches) { if (pad.contains(t.target)) { x = t.clientX; y = t.clientY; } else if (btn.drift.contains(t.target)) drift = true; else if (btn.brake.contains(t.target)) brake = true; }
     if (e.type === 'touchstart') for (const t of e.changedTouches) if ($('fly').contains(t.target)) wing();
     steerTo(x, y); press('drift', drift); press('brake', brake);
     if (e.cancelable && e.type === 'touchstart' && e.target.closest?.('.ctl')) e.preventDefault(); // keine Zurück-Geste, keine Lupe
+    tap(e);
   };
   for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(t, touches, { passive: false, capture: true });
   addEventListener('pointercancel', release, true);
@@ -423,7 +436,7 @@ function boot() {
     else if (drive && /^(Arrow|[ adswe]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  addEventListener('pointerdown', () => { if ((park?.phase > 0 || blown?.t > 1.2) && document.body.dataset.mode === 'arrive') finish(); }); // Tippen zeigt das Ergebnis sofort
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.top') && (park?.phase > 0 || blown?.t > 1.2) && document.body.dataset.mode === 'arrive') finish(); }); // Tippen zeigt das Ergebnis sofort
   const has = (...k) => k.some((x) => keys.has(x));
 
   // Halb Lieferwagen und Mini-Trucks, halb die anderen Autos aus der Garage; der Mini-Truck hat schon eigene Modelle

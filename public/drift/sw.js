@@ -1,4 +1,4 @@
-const C='npd-f01ea35be9',F=['./','manifest.webmanifest','icon-180.png','icon-512.png'];
+const C='npd-a8624a87f5',F=['./','manifest.webmanifest','icon-180.png','icon-512.png'];
 // cache:'reload' umgeht den Browser-Zwischenspeicher, sonst landet die alte Seite im neuen Paket
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 // 'nightpass-' sind Pakete von früher, deren Seite veraltet sein kann: einmal neu laden
