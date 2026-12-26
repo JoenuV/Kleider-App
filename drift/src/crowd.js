@@ -6,7 +6,7 @@ import { INK } from './carparts.js';
 const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), line = new THREE.LineBasicMaterial({ color: INK }), plain = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), coal = new THREE.MeshBasicMaterial({ color: 0x0b0c12, side: THREE.DoubleSide });
 let paint, burnt, rusty;
 function bake(m) {
-  paint ??= carMat(); burnt ??= wreckMat(); rusty ??= rustMat(); m.lights(1); m.brake(false); m.pop?.(0); m.root.updateMatrixWorld(true); const inv = m.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sets = { car: [], ink: [], line: [], plain: [] }, tex = new Map();
+  m.cabin?.show(false); paint ??= carMat(); burnt ??= wreckMat(); rusty ??= rustMat(); m.lights(1); m.brake(false); m.pop?.(0); m.root.updateMatrixWorld(true); const inv = m.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sets = { car: [], ink: [], line: [], plain: [] }, tex = new Map();
   const walk = (o) => { if (!o.visible && o !== m.root) return; if (o.geometry) {
     const mat = o.material, g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); const keep = (...n) => { for (const k of Object.keys(g.attributes)) if (!n.includes(k)) g.deleteAttribute(k); return g; };
     if (o.isLineSegments) sets.line.push(keep('position')); else if (mat.isShaderMaterial) sets.car.push(keep('position', 'normal', 'color')); else if (mat.map) { if (!tex.has(mat)) tex.set(mat, []); tex.get(mat).push(keep('position', 'uv')); } else if (mat.side === THREE.BackSide) sets.ink.push(keep('position'));

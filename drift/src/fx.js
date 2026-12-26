@@ -116,12 +116,12 @@ export class Glow {
 }
 export class Rain {
   constructor(scene, n = 750) {
-    this.u = { uK: { value: 1 }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } }; const p = new Float32Array(n * 6), e = new Float32Array(n * 2);
+    this.u = { uK: { value: 1 }, uN: { value: 0 }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } }; const p = new Float32Array(n * 6), e = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
     this.o = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: 'attribute float e;uniform float uT;uniform vec3 uC,uV;varying float v;void main(){vec3 B=vec3(30.,14.,30.);vec3 p=position*B;p.y-=uT*17.;p=mod(p-uC,B)-B*.5+uC;p+=e*(vec3(0.,.55,0.)+uV*.018);v=e;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-      fragmentShader: 'uniform float uK;varying float v;void main(){gl_FragColor=vec4(.72,.8,1.,.42*uK*(1.-v*.8));}' })); this.o.frustumCulled = false; this.o.renderOrder = 6; scene.add(this.o);
+      vertexShader: 'attribute float e;uniform float uT,uN;uniform vec3 uC,uV;varying float v,w;void main(){vec3 B=vec3(30.,14.,30.);vec3 p=position*B;p.y-=uT*17.;p=mod(p-uC,B)-B*.5+uC;p+=e*(vec3(0.,.55,0.)+uV*.018);v=e;vec4 q=viewMatrix*vec4(p,1.);w=step(uN,-q.z);gl_Position=projectionMatrix*q;}',
+      fragmentShader: 'uniform float uK;varying float v,w;void main(){if(w<.99)discard;gl_FragColor=vec4(.72,.8,1.,.42*uK*(1.-v*.8));}' })); this.o.frustumCulled = false; this.o.renderOrder = 6; scene.add(this.o);
   }
 }
 

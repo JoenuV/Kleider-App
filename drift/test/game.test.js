@@ -14,6 +14,7 @@ import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf } from '../src/biome.js';
 import { Eye, SPACE, NARROW } from '../src/photo.js';
+import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
@@ -484,4 +485,11 @@ test('Eigene Orte: es kommen nur die gewählten, alle gleich oft, bei Tag und Na
     const race = new Track(set, true, mine), city = set !== 64; for (let m = 0; m < race.city; m += 60) assert.ok(mine.includes(race.biome(m)) && (!city || race.biome(m) !== 'stadt')); assert.equal(race.biome(race.finish), 'stadt'); assert.equal(race.sun(race.finish), 0);
     if (set % 5) continue; t.ensure(9000); const one = new Track(set, false, 'berg'); one.ensure(9000); for (let i = 0; i < 4500; i += 9) assert.ok(Math.abs(t.nodes[i].x - one.nodes[i].x) < 1e-9);
     if (set % 2) t.goHome(6000); let p = t.sun(0), y = t.nodes[1].y; for (let m = 2; m < 9000 && (!t.home || m < t.home); m += 2) { const q = t.sun(m), k = t.biome(m), g = t.nodes[m / 2].y - t.nodes[m / 2 - 1].y; assert.ok(Math.abs(q - p) < .03, 'Sonne springt'); assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, 'Knick'); if (BIOMES[k].day) { if (!t.city || m < t.city - 370) assert.equal(q, 1); if (k === 'strand') assert.ok(g > -.03, 'Meer schief ' + g); } else if (m > t.city) assert.equal(q, 0); p = q; y = g; } }
+});
+
+test('Perspektiven: jedes Auto hat einen Platz für Fahrer, Haube und Kamera hinten, im Drift dreht der Blick zur Fahrtrichtung', () => {
+  assert.deepEqual(VIEWS, ['Chase', 'Fixed', 'Hood', 'Driver']);
+  for (const { id, box } of CARS) { const S = SEATS[id]; assert.ok(S, id); const [x, y, z] = S.eye; assert.ok(x > .2 && x < S.w - .2, id + ' sitzt rechts'); assert.ok(y > S.cut[0] + .1 && y < S.roof[0], id + ' Augen zwischen Brett und Dach'); assert.ok(z > S.roof[1] && z < 1 && S.cut[1] < S.roof[1]);
+    for (const port of [false, true]) for (const v of [1, 2, 3]) { const q = seat(v, id, 0, port), l = seat(v, id, .7, port), r = seat(v, id, -.7, port); assert.ok([...q.at, q.yaw, q.pitch, q.fov].every(Number.isFinite)); assert.ok(l.yaw <= q.yaw && r.yaw >= q.yaw && Math.abs(l.yaw) < .7); if (v === 1) { assert.ok(q.at[2] > box[0] && q.at[1] > 2.9, id + ' hinten oben'); if (!port) assert.ok(!l.yaw); } } }
+  assert.ok(turnOf({ drift: 1, beta: .7, steer: 0 }) < -1 && turnOf({ drift: 0, beta: 0, steer: 1 }) > 1); // Gegenlenken im Drift
 });

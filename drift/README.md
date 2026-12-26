@@ -65,6 +65,8 @@ Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geh
 
 Fotomodus (`src/photo.js`, `shoot` in `src/main.js`): aus der Pause oder mit der Kamera in der Garage. Alles steht still, ein Finger dreht, zwei zoomen und verschieben. Die Kamera bleibt vor Häusern und Felswand (`SPACE`). Der Knopf mit Sonne oder Mond (`noon`) schaltet nur für das Foto auf Tag oder Nacht, danach gilt wieder die Zeit der Strecke. Das Bild wird gross gezeichnet und am Handy über das Teilen-Menü gesichert, sonst als Datei.
 
+Perspektiven (`src/cabin.js`, `ride` in `src/main.js`): Der Kameraknopf neben dem Licht (Taste C) schaltet durch Verfolger, fest hinten über dem Auto, Motorhaube und Fahrer. Die Wahl bleibt gespeichert. `SEATS` sagt je Auto, wo Scheibe, Augen und Kameras sitzen. In der Fahrersicht zeigt `Cabin` ein Cockpit mit Lenkrad und Zeigern, vom eigenen Auto bleibt nur, was vor der Scheibe liegt (`strip`). Start, Ankunft, Garage und Fotomodus zeigen das Auto immer von aussen.
+
 Lichtknopf (`flick`): neben der Pause, in der Garage und im Fotomodus, am Computer Taste L. Ohne Knopfdruck schaltet das Licht von selbst: nachts an, am Tag aus. Mit dem nächsten Start gilt wieder das.
 
 Ton (`src/engine.js` rechnet, `src/audio.js` klingt): Jedes Auto hat seinen eigenen Motor (`ENGINES`: Zündfolge, Auspuff, Turbo, Kompressor), aus einzelnen Zündungen berechnet. `Motor` schaltet durch fünf Gänge und reagiert auf Gas, Steigung, Drift und Bremse, die Anzeige im Spiel zeigt dieselbe Drehzahl. `Tyres` macht aus Winkel, Tempo, Nässe und Untergrund Quietschen, Schaben, Zischen oder Knirschen. In der Stadt und in der Galerie hallt es, am Strand nicht.

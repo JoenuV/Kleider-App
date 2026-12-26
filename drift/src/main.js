@@ -19,7 +19,8 @@ import { Crowd } from './crowd.js';
 import { Overlay } from './overlay.js';
 import { Sound } from './audio.js';
 import { Motor, Tyres } from './engine.js';
-import { Eye, keep } from './photo.js';
+import { Eye, keep, SPACE, NARROW } from './photo.js';
+import { Cabin, seat, turnOf, VIEWS } from './cabin.js';
 import { Pixel } from './pixel.js';
 
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -78,7 +79,7 @@ function boot() {
       gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
     }
     gl.setPixelRatio(ratio); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = h * ratio * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
-  const draw = () => (px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
+  const draw = () => (dress(), px ? pixel.render(gl, scene, cam) : gl.render(scene, cam));
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
     const extra = skyway || nuke; if (swap && !extra) { sel = MAD; swap = false; } vs = nuke ? art === 'race' : want.vs && !extra; fury = nuke ? art === 'fury' : want.fury && !skyway; free = nuke ? art === 'free' || (fury && long) : extra || (want.free && !vs); crowd.clear(); bursts.clear(); brands.clear(); if (fury || nuke) crowd.warm(); weather = want.weather; places = want.places; seen = '';  burning = 0; blown = null; blaze.clear(); U.uBlaze.value = U.uChar.value = 0;
@@ -178,6 +179,20 @@ function boot() {
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => fingers.delete(e.pointerId)); addEventListener('blur', () => fingers.clear());
   $('gl').addEventListener('wheel', (e) => { if (photo) photo.zoom(Math.exp(-clamp(e.deltaY, -80, 80) * .003)); }, { passive: true });
+  // Perspektiven beim Fahren (src/cabin.js): Verfolger, fest hinten über dem Auto, Motorhaube, Fahrer. Nur beim Fahren selbst, davor und danach zeigt die Kamera das Auto von aussen
+  let view = clamp(store.get('blick', 0) | 0, 0, 3), dressed = null; const riding = () => view > 0 && !photo && !blown && (mode === 'drive' || (mode === 'pause' && pause.was === 'drive') || (mode === 'count' && ink.calm));
+  const cabin = () => (model.cabin ??= new Cabin(model, CARS[sel].id));
+  function dress() { const on = view === 3 && !!track && riding(); rain.u.uN.value = on ? 2 : 0; if (dressed && (!on || dressed !== model)) { dressed.cabin.show(false); dressed = null; } if (on) { cabin().show(true); dressed = model; } }
+  function nextView() { if (mode !== 'drive') return; view = (view + 1) % VIEWS.length; store.set('blick', view); snd.start(); snd.hit(2200, .04, .35); toast(VIEWS[view] + ' view'); fovCut = true; } let fovCut = false;
+  function ride(dt, port, v, k) {
+    const q = seat(view, CARS[sel].id, car.beta, port), M = (view === 1 ? model.root : model.body).matrixWorld, j = ink.calm ? 0 : shake * (view === 1 ? 1 : .22) + (car.boost > 0 ? .01 : 0), n = () => (Math.random() - .5) * j, cp = Math.cos(q.pitch);
+    cam.position.set(q.at[0] + n(), q.at[1] - (view === 1 ? duck * Math.max(0, q.at[1] - 4.9) : 0) + n(), q.at[2]).applyMatrix4(M);
+    if (view === 1 && !track.fly) { // hinten über dem Auto: vor Häusern und Bäumen näher heran
+      const p = track.at(car.s), l = (cam.position.x - p.x) * Math.cos(p.a) + (cam.position.z - p.z) * Math.sin(p.a), [lo, hi] = SPACE[track.biome(car.s)] ?? NARROW, to = clamp(l, Math.min(track.bay(car.s) ? -11 : lo, car.d - .6), Math.max(hi, car.d + .6)); if (to !== l) { const f = (to - car.d) / (l - car.d); cam.position.x = car.x + (cam.position.x - car.x) * f; cam.position.z = car.z + (cam.position.z - car.z) * f; }
+    }
+    aim.set(Math.sin(q.yaw) * cp, -Math.sin(q.pitch), -Math.cos(q.yaw) * cp).transformDirection(M).multiplyScalar(9).add(cam.position); cam.up.set(0, 1, 0); if (!ink.calm) cam.up.transformDirection(M); cam.lookAt(aim);
+    const f = q.fov + v * 9 + (car.boost > 0 ? 5 : 0); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; if (view === 3) cabin().update(dt, turnOf(car), car.v, revs(), mph, model.top ? model.k ?? 0 : 1, ERAS[era].year);
+  }
   function camera(dt) {
     if (photo) return still();
     const port = cam.aspect < 1, p = car, B = model.cam ?? NEARBY;
@@ -207,7 +222,7 @@ function boot() {
         cam.position.set(p.x - Math.sin(w) * r2, p.y + h2, p.z + Math.cos(w) * r2); cam.up.set(0, 1, 0); aim.lerp(at3.set(p.x + Math.cos(w) * sx, p.y + (port ? -.7 : .75), p.z + Math.sin(w) * sx), e);
         if (blown || model.cam) { const q = track.at(p.s), X = Math.cos(q.a), Z = Math.sin(q.a), l = (cam.position.x - q.x) * X + (cam.position.z - q.z) * Z, o = clamp(l, -5, 5) - l; cam.position.x += X * o; cam.position.z += Z * o; } // auf der Strasse bleiben, daneben stehen Mauer und Bäume
       }
-      cam.lookAt(aim); cam.fov += ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0) - cam.fov) * k;
+      if (riding()) ride(dt, port, v, k); else { const f = (port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0); cam.lookAt(aim); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; }
     }
     settle();
   }
@@ -417,7 +432,7 @@ function boot() {
   }
   function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); if (!duel && !way) stash(); $('heim').hidden = !!duel || !!way || pause.was !== 'drive'; $('foto').hidden = pause.was !== 'drive'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
   $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = go; $('sky').onclick = () => { if (!CARS[sel].ram) { skyway = true; return go(); } snd.start(); txt('artr', 'vs ' + (foeSel >= 0 && foeSel !== sel ? CARS[foeSel].name : 'Random')); txt('artf', long ? 'No timer' : RUSH + ' seconds'); document.body.dataset.panel = 'special'; }; $('back').onclick = close; for (const b of document.querySelectorAll('[data-art]')) b.onclick = () => { nuke = true; art = b.dataset.art; go(); }; $('restart').onclick = () => { leave(); go(); }; $('home').onclick = $('out').onclick = garage; $('quit').onclick = () => { leave(); garage(); }; $('heim').onclick = () => { snd.start(); cash(); pause(false); }; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
-  for (const b of LAMPS) b.onclick = flick; $('foto').onclick = $('gcam').onclick = () => shoot(true); $('cx').onclick = () => shoot(false); $('cd').onclick = noon; $('cp').onclick = () => { px = !px; resize(); txt('cp', px ? 'Pixel' : 'Normal'); }; $('snap').onclick = snap; $('more').onclick = () => { $('shot').hidden = true; }; $('keep').onclick = () => { if (shotFile) keep(shotFile, shotUrl); };
+  for (const b of LAMPS) b.onclick = flick; $('view').onclick = nextView; $('foto').onclick = $('gcam').onclick = () => shoot(true); $('cx').onclick = () => shoot(false); $('cd').onclick = noon; $('cp').onclick = () => { px = !px; resize(); txt('cp', px ? 'Pixel' : 'Normal'); }; $('snap').onclick = snap; $('more').onclick = () => { $('shot').hidden = true; }; $('keep').onclick = () => { if (shotFile) keep(shotFile, shotUrl); };
   // Einstellungen: alles an einem Ort, erreichbar aus Garage, Pause und Ergebnis
   let tip = '';
   function options() {
@@ -466,7 +481,7 @@ function boot() {
   const release = () => { steerTo(null); press('drift', false); press('brake', false); keys.clear(); };
   // iOS löst keinen Klick aus, solange ein zweiter Finger aufliegt oder wenn der Finger beim Tippen rutscht. Beim Fahren liegt fast
   // immer ein Daumen auf. Pause und Ausstieg gelten darum schon beim Berühren, alle anderen Knöpfe klicken bei zwei Fingern selbst
-  const AT_ONCE = [$('pause'), $('out'), $('lamp')], taps = new Map();
+  const AT_ONCE = [$('pause'), $('out'), $('lamp'), $('view')], taps = new Map();
   const tap = (e) => {
     if (e.type === 'touchcancel') return taps.clear();
     if (e.type === 'touchstart') for (const t of e.changedTouches) {
@@ -495,7 +510,7 @@ function boot() {
   for (const t of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.target.id !== 'pic' && e.preventDefault()); document.addEventListener('touchmove', (e) => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => {
     const drive = mode === 'drive' || mode === 'count';
-    if (/^l$/i.test(e.key) && !e.repeat) return flick(); if (photo) { if (e.key === 'Escape') { if ($('shot').hidden) shoot(false); else $('shot').hidden = true; } return; }
+    if (/^l$/i.test(e.key) && !e.repeat) return flick(); if (/^c$/i.test(e.key) && !e.repeat) return nextView(); if (photo) { if (e.key === 'Escape') { if ($('shot').hidden) shoot(false); else $('shot').hidden = true; } return; }
     if (mode === 'garage' && e.key === 'ArrowLeft') pick(-1); else if (mode === 'garage' && e.key === 'ArrowRight') pick(1); else if (e.key === 'Escape' && document.body.dataset.panel) document.body.dataset.panel === 'orte' ? back() : close(); else if ((e.key === 'Escape' || e.key === 'p') && !e.repeat && !document.body.dataset.panel) pause(mode !== 'pause');
     else if (drive && !e.repeat && /^f$/i.test(e.key)) wing();
     else if (drive && /^(Arrow|[ adswe]$)/i.test(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
@@ -602,7 +617,7 @@ function boot() {
       frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { engines(0, false); if (photo) frozen(dt); }
   }
-  const api = { bot: null, feuer: () => fire, get state() { return { era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, feuer: () => fire, get state() { return { view, inside: !!dressed, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse
