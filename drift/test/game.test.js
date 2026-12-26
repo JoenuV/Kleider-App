@@ -13,6 +13,7 @@ import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf } from '../src/biome.js';
+import { Eye, SPACE, NARROW } from '../src/photo.js';
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
@@ -463,4 +464,14 @@ test('Reifen: quietschen mit dem Winkel, nass zischen sie, im Sand knirschen sie
 test('Klangschleifen: gleich laut, ohne Knackser an der Naht, jeder Motor klingt anders', () => {
   const sum = new Set(); for (const [id, E] of Object.entries(ENGINES)) for (const f of [.1, .45, .84]) { const x = loop(E, E.idle + (E.red - E.idle) * f, 24000); let p = 0, d = 0; for (let i = 0; i < x.length; i++) { p += x[i] ** 2; if (i) d = Math.max(d, Math.abs(x[i] - x[i - 1])); } assert.ok(x.length > 12000 && x.length < 40000); assert.ok(Math.abs(Math.sqrt(p / x.length) - .22) < .001); assert.ok(Math.abs(x[0] - x.at(-1)) <= d * 1.01, id); if (f === .45) sum.add(x[500].toFixed(4)); }
   assert.equal(sum.size, Object.keys(ENGINES).length); const q = squeal(24000); assert.ok(q.every(Number.isFinite) && Math.abs(q[0] - q.at(-1)) < .5);
+});
+
+test('Fotokamera: bleibt über dem Boden und vor Häusern und Felswand, zeigt immer auf das Auto, Zoom und Drehen haben Grenzen', () => {
+  let n = 0, close = 0; for (let s = 1; s < 14; s++) for (const [place, day] of [['berg', false], ['stadt', false], ['bambus', false], ['vorort', true], ['strand', true], ['reis', true]]) {
+    const t = new Track(s, false, place, day); t.ensure(1500); for (let i = 0; i < 60; i++) {
+      const at = 200 + i * 15, d = -5 + (i * 7) % 10, p = t.at(at), car = { s: at, d, x: p.x + Math.cos(p.a) * d, z: p.z + Math.sin(p.a) * d, alt: 0 }, e = new Eye(i * .7, .1, i % 2 === 0, i % 5 ? 1 : 1.9); e.drag(i * 31 % 400, i * 53 % 500 - 250); e.zoom(.3 + i % 9 * .4);
+      const v = e.view(car, t, p.a + (i % 7 - 3) * .2); assert.ok([v.x, v.y, v.z, v.fov, ...v.at].every(Number.isFinite)); assert.ok(v.fov >= 10 && v.fov <= 92 && v.r <= 19 * 1.9 + .01 && v.r >= 1.5);
+      let q = null, b = 1e9; for (let m = Math.max(0, at - 45); m < at + 45; m += .5) { const w = t.at(m), k = Math.hypot(v.x - w.x, v.z - w.z); if (k < b) { b = k; q = w; } } const side = (v.x - q.x) * Math.cos(q.a) + (v.z - q.z) * Math.sin(q.a), [l, r] = SPACE[t.biome(at)] ?? NARROW;
+      assert.ok(side > Math.min(l, d - 2.2, t.bay(at) ? -11 : 0) - .8 && side < Math.max(r, d + 2.2) + .8, place + ' ' + side.toFixed(1)); assert.ok(v.y > q.y + .1); n++; if (v.r < e.dist - .1) close++; } }
+  assert.ok(n > 4000 && close > 300 && close < n * .8); const e = new Eye(0, .1, false); e.drag(0, 9999); assert.equal(e.tilt, 1.35); e.zoom(100); assert.equal(e.dist, 3); e.zoom(.001); assert.equal(e.dist, 19); for (let i = 0; i < 99; i++) e.shift(200, 200); assert.deepEqual([e.x, e.y], [-4, 2.5]);
 });
