@@ -69,10 +69,11 @@ export class Mob {
   // Autos aus dem normalen Gegenverkehr übernehmen, sobald der Truck sie berührt
   adopt(me, flow, kindOf, ev) {
     if (me.alt > OVER) return;
-    flow.cars = flow.cars.filter((c) => {
+    const take = (c, kind) => {
       if (c.crashed || !this.touch(me, c, 0.9) && !(me.tow && this.touch(me.tow.b, c, 0.9))) return true;
-      const o = this.add(c.s, 2, kindOf(c.model)); o.d = c.d; o.v = c.v; this.place(o); this.ram(me, me, ev); if (!o.fly && me.tow) this.ram(me, me.tow.b, ev); if (!o.fly) { this.launch(o, Math.sin(me.phi) * me.v, -Math.cos(me.phi) * me.v, 7, 1); ev.push({ type: 'hit', car: o, power: me.v, chain: false }); } return false;
-    });
+      const o = this.add(c.s, c.dir < 0 ? 2 : 1, kind()); o.d = c.d; o.v = c.v; this.place(o); this.ram(me, me, ev); if (!o.fly && me.tow) this.ram(me, me.tow.b, ev); if (!o.fly) { this.launch(o, Math.sin(me.phi) * me.v, -Math.cos(me.phi) * me.v, 7, 1); ev.push({ type: 'hit', car: o, power: me.v, chain: false }); } return false;
+    };
+    flow.cars = flow.cars.filter((c) => take(c, () => kindOf(c.model))); if (flow.jam.length) flow.jam = flow.jam.filter((c) => take(c, () => c.kind));
   }
   // Lage von c im Rechteck b: [u längs, w quer], null ohne Berührung. more: Zugabe längs und quer
   touch(b, c, more = 0) {

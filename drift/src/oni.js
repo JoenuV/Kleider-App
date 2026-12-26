@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lerp, smooth, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
-// Oni im Detail: kantiges 80er-Turbo-Coupé in Weiss mit Haubenhutze
+// RX7 FC im Detail (id oni): kantiges 80er-Turbo-Coupé in Weiss mit Haubenhutze
 const WHITE = 0xeef0f6, TRIM = 0x10121a, INNER = 0x0a0c12;
 const ZF = -1.25, ZR = 1.18, RY = .312, ARCH = .352;
 const SHAPE = { col: WHITE, ZF, ZR, RY, ARCH, hump: .006, drop: .02,
@@ -88,7 +88,7 @@ export function buildOni() {
   // Schriften
   const plate = () => label('峠 13-T', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif');
   { const p = back(0, .685, .02); put(plate(), 0, .685, p[2], 0); const q = front(0, .395, .025); put(plate(), 0, .395, q[2] - .004, Math.PI); }
-  for (const [t, s, w] of [['ONI', -.62, .1], ['TURBO', .6, .18]]) { const p = back(s, .806, .014); put(label(t, w, .042, '#10121a', null, 'italic 900 66px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .2, -.3); }
+  for (const [t, s, w] of [['RX7', -.62, .1], ['TURBO', .6, .18]]) { const p = back(s, .806, .014); put(label(t, w, .042, '#10121a', null, 'italic 900 66px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .2, -.3); }
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .735 : .742), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .102, n: 5, b: .03, face: 0xb8976c, edge: 0x5e4a34, lip: 0xcfd4e0, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }

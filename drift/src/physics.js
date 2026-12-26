@@ -6,7 +6,7 @@ import { SCENE } from './biome.js';
 // Reihenfolge in der Garage: zuerst die Strassenautos von stark bis gemütlich, dann der übertriebene Twingo,
 // zuletzt die drei mit eigenem Special. Gespeichert wird die id, die Reihenfolge darf sich also ändern
 export const CARS = [
-  // die Legende vom Pass: nicht mehr Endtempo als der Oni, aber in den Kurven allen ausser dem Twingo überlegen und im Regen kaum langsamer
+  // die Legende vom Pass: nicht mehr Endtempo als der RX7 FC, aber in den Kurven allen ausser dem Twingo überlegen und im Regen kaum langsamer
   { id: 'hachi', box: [2.1, .88], name: 'AE86', kind: 'Downhill legend', note: 'Delivers tofu. Unbeatable in corners.',
     top: 54, acc: 15, grip: 16, slide: 28, angle: 0.74, wet: 0.95, brake: 26, calm: 15, stats: [9, 9, 10, 10] },
   // Gegenstück zum AE86: mehr Leistung und Endtempo, weniger Griff. Trocken etwa gleich schnell, im Regen dahinter
@@ -15,9 +15,9 @@ export const CARS = [
   // der dritte Stern vom Pass: Allrad mit viel Druck und Griff, auch nass stark, dafür schwer und nur mit kleinem Winkel
   { id: 'r32', box: [2.17, .94], name: 'R32', kind: 'AWD twin-turbo', note: 'Black beast. Launches hard, hates big angles.',
     top: 55, acc: 16.8, grip: 12.6, slide: 21.5, angle: 0.52, wet: 0.93, brake: 25, calm: 15, stats: [10, 10, 9, 4] },
-  { id: 'oni', box: [2.12, .92], name: 'Oni', kind: 'Turbo coupe', note: 'Fast and heavy. Start your drifts early.',
+  { id: 'oni', box: [2.12, .92], name: 'RX7 FC', kind: 'Turbo coupe', note: 'Fast and heavy. Start your drifts early.',
     top: 54, acc: 12, grip: 8.8, slide: 18, angle: 0.58, wet: 0.74, stats: [9, 9, 5, 5] },
-  { id: 'yuki', box: [2.14, .91], name: 'Yuki', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
+  { id: 'yuki', box: [2.14, .91], name: 'Impreza', kind: 'AWD rally sedan', note: 'Glued to the road, even in the rain.',
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
   { id: 'miata', box: [1.98, .88], name: 'Miataaaaaaa', kind: 'Open-top roadster', note: 'Good at everything, bad at nothing.',
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },

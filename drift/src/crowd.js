@@ -19,7 +19,7 @@ export class Crowd {
   // models: fertige Automodelle in der Reihenfolge der Arten von Mob
   constructor(scene, models) { this.scene = scene; this.models = models; this.kinds = []; this.pool = models.map(() => []); this.used = new Map(); this.rust = false; this.lamps = new Lamps(scene); }
   parts(k) { return (this.kinds[k] ??= bake(this.models[k])); }
-  warm() { this.models.forEach((_, k) => this.parts(k)); }
+  warm(l) { this.models.forEach((_, k) => (!l || l.includes(k)) && this.parts(k)); }
   take(k) { const p = this.pool[k].pop(); if (p) return p; const g = new THREE.Group(); g.matrixAutoUpdate = false; g.parts = this.parts(k).map(({ g: geo, mat, k: kind }) => { const m = new THREE.Mesh(geo, mat), o = kind === 'line' ? new THREE.LineSegments(geo, mat) : m; o.matrixAutoUpdate = false; o.kind = kind; o.own = mat; g.add(o); return o; }); this.scene.add(g); return g; }
   clear() { for (const [, u] of this.used) { u.g.visible = false; this.pool[u.k].push(u.g); } this.used.clear(); this.lamps.set([]); }
   update(cars, track, eye) {

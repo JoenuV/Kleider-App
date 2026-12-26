@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Mesh, add, label, lerp, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
-// Yuki im Detail: blaue Rallye-Limousine der 90er mit Allrad, Haubenhutze und hohem Flügel
+// Impreza im Detail (id yuki): blaue Rallye-Limousine der 90er mit Allrad, Haubenhutze und hohem Flügel
 const BLUE = 0x2a5fd6, DEEP = 0x173a8c, TRIM = 0x10121a, INNER = 0x0a0c12, SNOW = 0xf2f4fa;
 const ZF = -1.3, ZR = 1.22, RY = .318, ARCH = .36;
 const SHAPE = { col: BLUE, ZF, ZR, RY, ARCH, hump: .008, drop: .02,
@@ -97,8 +97,8 @@ export function buildYuki() {
 
   // Schriften
   const plate = () => label('峠 20-W', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif');
-  { const p = back(0, .7, .02); put(plate(), 0, .7, p[2], 0); const q = front(0, .405, .025); put(plate(), 0, .405, q[2] - .004, Math.PI); const g = front(0, .543, .026); put(label('雪', .085, .085, '#f2f4fa', '#173a8c', '900 190px sans-serif'), 0, .543, g[2] - .004, Math.PI, .1); }
-  for (const [t, s, w] of [['YUKI', -.56, .17], ['AWD TURBO', .56, .24]]) { const p = back(s, .85, .016); put(label(t, w, .055, '#f2f4fa', null, 'italic 900 66px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .2, -.2); }
+  { const p = back(0, .7, .02); put(plate(), 0, .7, p[2], 0); const q = front(0, .405, .025); put(plate(), 0, .405, q[2] - .004, Math.PI); const g = front(0, .543, .026); put(label('I', .085, .085, '#f2f4fa', '#173a8c', '900 190px sans-serif'), 0, .543, g[2] - .004, Math.PI, .1); }
+  for (const [t, s, w] of [['IMPREZA', -.56, .2], ['AWD TURBO', .56, .24]]) { const p = back(s, .85, .016); put(label(t, w, .055, '#f2f4fa', null, 'italic 900 66px Arial,sans-serif'), p[0], p[1], p[2], Math.sign(s) * .2, -.2); }
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .752 : .758), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .104, n: 10, b: .0125, face: 0xd8a637, edge: 0x7a5618, lip: 0xe0b75a, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }

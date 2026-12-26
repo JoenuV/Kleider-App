@@ -132,24 +132,28 @@ test('Wetter: Regen kommt und geht, trocken ist es öfter, klar und Regen bleibe
   console.log('nass', (wet / n).toFixed(2), 'Wechsel je 9 km', (turns / 200).toFixed(1), 'Start im Regen', starts / 200); assert.ok(wet / n > .25 && wet / n < .45 && turns / 200 > 5 && starts > 15 && starts < 70);
   const r = [0, .5, 1].map((w) => { const t = new Track(2), c = newCar(t, CARS[1], w); c.v = 20; for (let i = 0; i < 60; i++) step(c, { steer: .5 }, 1 / 120); return c.phi; }); assert.ok(r[0] > r[1] && r[1] > r[2]);
 });
+// Ausweichen: Gegenverkehr links, langsame Autos rechts, beide zugleich in der Mitte
+const dodge = (F, c) => () => { let on = false, up = false; for (const o of [...F.cars, ...F.jam]) { const q = o.s - c.s; if (q < -7) continue; const t = q / Math.max(4, c.v - o.dir * o.v); if (t < 4 || q < 14) { if (o.dir < 0) on = true; else up = true; } } return on && up ? -.5 : up ? 2.2 : -2.6; };
 const MIX = [...FLEET, ...CARS.filter((c) => !c.tow)]; // was entgegenkommen kann
-test('Gegenverkehr: vier Stufen, wer links bleibt wird nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
-  const rnd = rng(5), per = {};
-  for (const level of ['off', 'low', 'medium', 'high']) { // links gefahren
-    let n = 0, m = 0, most = 0;
+test('Gegenverkehr: vier Stufen, beide Fahrbahnen, wer ausweicht wird so gut wie nie getroffen, ein Unfall macht Schaden und man kommt immer weiter', () => {
+  const rnd = rng(5), per = {}, bad = []; let met = 0;
+  for (const level of ['off', 'low', 'medium', 'high']) {
+    let n = 0, same = 0, m = 0, most = 0;
     for (const [i, spec] of CARS.entries()) {
-      const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, () => -2.6), seen = new Set(); let u, w = i;
-      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); assert.equal(F.step(c, 1 / 120, () => [MIX[w++ % MIX.length], 0]), null, spec.id + ' links getroffen bei ' + c.s); most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { assert.ok(reach(o, t.at(o.s)).left > .4, 'fährt über die Mitte'); for (const q of F.cars) assert.ok(q === o || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
-      m += c.s; n += seen.size;
+      const t = new Track(i + 1), c = newCar(t, { ...spec }, i > 2, -2.4), F = new Traffic(t, level, rnd), H = human(.1, true, dodge(F, c)), seen = new Set(); let u, w = i;
+      for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); { const b = F.step(c, 1 / 120, () => [MIX[w++ % MIX.length], 0]); if (b) bad.push(`${spec.id} ${level} bei ${c.s | 0}: Richtung ${b.car.dir}, quer ${b.car.d.toFixed(1)} / ${c.d.toFixed(1)}, ${JSON.stringify(F.cars.map((o) => [o.dir, (o.s - c.s) | 0]))}`); } most = Math.max(most, F.cars.length); for (const o of F.cars) { seen.add(o); if (k % 4 === 0) { const e = o.spec.box[1]; assert.ok(o.dir < 0 ? o.d - e > .4 : o.d + e < -.4, 'fährt über die Mitte'); assert.ok(Math.abs(o.d) + e < 5.6, 'streift die Mauer'); for (const q of F.cars) assert.ok(q === o || q.dir !== o.dir || Math.abs(q.s - o.s) > 5, 'ineinander'); } } }
+      m += c.s; n += seen.size; met += seen.size; for (const o of seen) if (o.dir > 0) same++;
     }
-    per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 3);
+    per[level] = n / m * 1000; console.log(level, 'Autos je km', per[level].toFixed(2), 'davon gleiche Richtung', (same / Math.max(1, n)).toFixed(2), 'höchstens zugleich', most); assert.ok(most <= 5); assert.ok(!n || (same / n > .28 && same / n < .7));
   }
-  assert.ok(per.off === 0 && per.low > .5 && per.low < 1.3 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
+  console.log('getroffen', bad.length, 'von', met, bad); assert.ok(bad.length <= met * .02, 'zu oft getroffen'); // der Testfahrer bremst nie und lenkt grob
+  assert.ok(per.off === 0 && per.low > .9 && per.low < 2.2 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
   for (const spec of CARS.filter((c) => !c.ram)) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
-    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rng(7)), H = human(.1, true, () => lane); c.s = 6; F.next = 0; let u, hit = null, hits = 0, after = 0, stuck = 0;
-    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rng(7)), H = human(.1, true, () => lane); c.s = 6; F.next = 0; F.lead = Infinity; let u, hit = null, hits = 0, after = 0, stuck = 0, room = 9;
+    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } for (const o of F.cars) if (Math.abs(o.s - c.s) < 3) room = Math.min(room, Math.abs(o.d - c.d) - o.spec.box[1] - spec.box[1]); if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
     console.log(spec.id, lane, 'Treffer', hits, 'Wucht', (hit?.b ?? 0).toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
-    if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .43 && !F.cars.length && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
+    if (lane === 1 && !hits) assert.ok(room > .1 && room < 9, spec.id + ' fährt durch ein Auto hindurch'); // grob gelenkt und knapp vorbei
+    else if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .43 && !F.cars.length && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
     if (lane === 3) assert.ok(outcome({ b: hit.b, before: 0 }, SMOKE) === 'dent' && c.harm >= SMOKE && outcome({ b: hit.b, before: c.harm }, SMOKE) === 'blast', spec.id + ' zweiter Frontalunfall muss explodieren');
   }
   assert.equal(outcome({ b: 15, before: .5 }, SMOKE), 'fire'); assert.equal(outcome({ b: 4, before: .9 }, SMOKE), 'dent');
@@ -394,7 +398,35 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
 });
 
 test('Reihenfolge der Autos: die mit Special am Schluss, alte Speicherstände zeigen noch auf dasselbe Auto', () => {
-  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'Oni', 'Yuki', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
+  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'RX7 FC', 'Impreza', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
   ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'].forEach((id, i) => { assert.equal(CARS[carAt(i)].id, id); assert.equal(CARS[carAt(id)].id, id); });
   assert.equal(carAt(-1, -1), -1); assert.equal(carAt('weg'), 0); assert.equal(CARS[MAD].id, 'mad');
+});
+
+test('Langsame Autos in der gleichen Richtung: Auffahren macht Schaden, danach kommt jedes Auto weiter, wer steht wird nicht gerammt', () => {
+  for (const spec of CARS.filter((c) => !c.ram)) for (const lane of [-4, -3, -2.6]) {
+    const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rng(7)), H = human(.1, true, () => lane); c.s = 6; F.lead = 0; F.next = Infinity; let u, hits = 0, after = 0, stuck = 0;
+    for (let k = 0; k < 120 * 90 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[0], 0]); if (b) { hits++; after = c.harm - h; assert.ok(b.car.dir > 0 && b.b < spec.top - 10, 'Wucht ' + b.b); } if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    assert.ok(hits === 1 && after > 0 && after <= .43 && !F.cars.length && stuck < 120 * 7, `${spec.id} auf ${lane}: ${hits} ${after} ${stuck}`);
+  }
+  const t = new Track(9), c = newCar(t, CARS[0], false, -2.4), F = new Traffic(t, 'off'); c.s = 400; const o = F.spawn(c.s, FLEET[0], 0, 1); o.s = c.s - 25; c.v = 0; const p = t.at(c.s); c.x = p.x + Math.cos(p.a) * c.d; c.z = p.z + Math.sin(p.a) * c.d; c.phi = p.a;
+  for (let k = 0; k < 1200; k++) assert.ok(!F.step(c, 1 / 120, null), 'von hinten gerammt'); assert.ok(o.v < .5 && c.s - o.s > 4.5);
+});
+
+test('Stau: nur bei high, selten, nie auf beiden Fahrbahnen, wer ausweicht kommt durch, wer hineinfährt kommt wieder los', () => {
+  const kinds = CARS.filter((c) => !c.ram).map((c, k) => [c, k]); let km = 0, jams = 0; const dirs = new Set(), bad = [];
+  for (let i = 0; i < 12; i++) for (const level of i < 2 ? ['medium', 'high'] : ['high']) {
+    const spec = kinds[i % kinds.length][0], t = new Track(i + 50), c = newCar(t, { ...spec }, false, -2.4), F = new Traffic(t, level, rng(i + 3)), H = human(.1, true, dodge(F, c)); F.kinds = kinds; let u, n = i, last = 0;
+    for (let k = 0; k < 120 * 200; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const b = F.step(c, 1 / 120, () => [MIX[n++ % MIX.length], 0]); if (b && F.jam.includes(b.car)) bad.push([spec.id, c.s | 0, b.car.dir, c.d]);
+      if (F.jam.length && !last) { jams++; dirs.add(F.jam[0].dir); assert.equal(level, 'high'); } last = F.jam.length;
+      if (last && k % 6 === 0) { const d = F.jam[0].dir; assert.ok(last <= 10); for (const [q, o] of F.jam.entries()) { assert.ok(o.dir === d && o.d * d < -2 && Math.abs(o.d) + o.spec.box[1] < 5.6); if (q) assert.ok(o.s - F.jam[q - 1].s > o.spec.box[0] + F.jam[q - 1].spec.box[0], 'ineinander'); } assert.ok(F.cars.every((o) => o.s < c.s + 25 || o.crashed), 'andere Fahrbahn nicht frei'); } }
+    if (level === 'high') km += c.s / 1000;
+  }
+  console.log('Stau', jams, 'auf', km.toFixed(0), 'km', bad); assert.ok(dirs.size === 2 && jams / km > .1 && jams / km < .35); assert.ok(bad.length <= jams * .1, 'im Stau getroffen');
+  for (const [spec] of kinds) for (const dir of [-1, 1]) { // mitten hinein
+    const t = new Track(7), lane = dir < 0 ? 3 : -4, c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'high', rng(7)), H = human(.1, true, () => lane); F.kinds = kinds; let u, stuck = 0, hits = 0; c.s = 6; for (let q = 0; q < 50; q++) { F.jam = []; F.block(c.s); if (F.jam[0].dir === dir) break; }
+    for (let k = 0; k < 120 * 90 && F.jam.length; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, null)) hits++; if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); } assert.ok(hits > 0 && !F.jam.length && stuck < 120 * 40, `${spec.id} ${dir}: ${hits} ${stuck}`);
+  }
+  const t = new Track(5), c = newCar(t, CARS[MAD], false, 3), F = new Traffic(t, 'high', rng(5)), M = new Mob(t, kinds.map((q) => q[0]), false), H = human(.1, false, () => 3); F.kinds = kinds; c.s = 60; do { F.jam = []; F.block(c.s); } while (F.jam[0].dir > 0); const all = F.jam.length; let u, n = 0;
+  for (let k = 0; k < 120 * 40 && F.jam.length; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); const l = []; M.adopt(c, F, () => 0, l); l.push(...M.step(c, 1 / 120, false)); n += l.filter((e) => e.type === 'hit').length; assert.equal(F.step(c, 1 / 120, null), null); } assert.ok(n >= all - 2, 'MadTruck räumt den Stau: ' + n + ' von ' + all);
 });
